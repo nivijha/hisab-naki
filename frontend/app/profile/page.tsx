@@ -7,9 +7,12 @@ import { Button } from '@/components/ui/button';
 import { useAuth } from '@/components/auth/auth-provider';
 import { fetchUserProfile, type UserProfile } from '@/lib/profile-api';
 import { ApiError } from '@/lib/api-client';
+import { useLanguage } from '@/lib/i18n/language';
+import { formatDisplayDateOnly } from '@/lib/i18n/display';
 
 export default function ProfilePage() {
   const { logout, clearSelectedBusiness, completeAuthenticatedSession } = useAuth();
+  const { language, setLanguage, t } = useLanguage();
   const router = useRouter();
 
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -31,7 +34,7 @@ export default function ProfilePage() {
             completeAuthenticatedSession();
             router.push('/login');
           } else {
-            setError(err instanceof Error ? err.message : 'Failed to load profile');
+            setError(err instanceof Error ? err.message : t('profile.unableToLoad'));
           }
         }
       })
@@ -76,18 +79,7 @@ export default function ProfilePage() {
     );
   }
 
-  const formatDate = (dateString: string | null | undefined) => {
-    if (!dateString) return 'Not available';
-    try {
-      return new Date(dateString).toLocaleDateString('en-IN', {
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric',
-      });
-    } catch {
-      return 'Invalid date';
-    }
-  };
+  const formatDate = (dateString: string | null | undefined) => formatDisplayDateOnly(dateString, language, t('profile.notAvailable'));
 
   return (
     <div className="mx-auto max-w-2xl">
@@ -109,7 +101,7 @@ export default function ProfilePage() {
               </CardHeader>
               <CardContent className="space-y-6">
                 <div>
-                  <label className="block text-sm font-medium text-forest mb-1">Display Name</label>
+                  <label className="block text-sm font-medium text-forest mb-1">{t('profile.displayName')}</label>
                   <input
                     type="text"
                     value={profile.name}
@@ -121,7 +113,7 @@ export default function ProfilePage() {
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
-                    <label className="block text-sm font-medium text-forest mb-1">Email</label>
+                    <label className="block text-sm font-medium text-forest mb-1">{t('profile.email')}</label>
                     <input
                       type="email"
                       value={profile.email ?? ''}
@@ -129,10 +121,10 @@ export default function ProfilePage() {
                       readOnly
                       disabled
                     />
-                    <p className="mt-1 text-xs text-muted">Email cannot be changed</p>
+                    <p className="mt-1 text-xs text-muted">{t('profile.emailCannotChange')}</p>
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-forest mb-1">Phone</label>
+                    <label className="block text-sm font-medium text-forest mb-1">{t('profile.phone')}</label>
                     <input
                       type="tel"
                       value={profile.phone ?? ''}
@@ -140,7 +132,7 @@ export default function ProfilePage() {
                       readOnly
                       disabled
                     />
-                    <p className="mt-1 text-xs text-muted">Phone cannot be changed</p>
+                    <p className="mt-1 text-xs text-muted">{t('profile.phoneCannotChange')}</p>
                   </div>
                 </div>
               </CardContent>
@@ -169,15 +161,15 @@ export default function ProfilePage() {
               </CardHeader>
               <CardContent className="space-y-3 text-sm">
                 <dl className="grid gap-2 sm:grid-cols-2">
-                  <dt className="text-muted">User ID</dt>
+                  <dt className="text-muted">{t('profile.userId')}</dt>
                   <dd className="font-mono text-forest/80 break-all">{profile.id}</dd>
-                  <dt className="text-muted">Member since</dt>
+                  <dt className="text-muted">{t('profile.memberSince')}</dt>
                   <dd className="text-forest/80">{formatDate(profile.createdAt ?? profile.phoneVerifiedAt)}</dd>
-                  <dt className="text-muted">Phone verified</dt>
+                  <dt className="text-muted">{t('profile.phoneVerified')}</dt>
                   <dd className="text-forest/80">
                     {profile.phoneVerifiedAt
                       ? formatDate(profile.phoneVerifiedAt)
-                      : 'Not verified'}
+                      : t('profile.notVerified')}
                   </dd>
                 </dl>
               </CardContent>

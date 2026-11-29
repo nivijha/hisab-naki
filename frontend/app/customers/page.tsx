@@ -284,7 +284,7 @@ function CustomerForm({
   onCancel: () => void;
   disabled: boolean;
   saving: boolean;
-  nameFieldRef: React.RefObject<HTMLInputElement | null>;
+  nameFieldRef: React.RefObject<HTMLInputElement>;
 }) {
   useEffect(() => {
     nameFieldRef.current?.focus();
@@ -539,7 +539,7 @@ export default function CustomersPage() {
   const mutationLock = useRef(false);
   const addCustomerTrigger = useRef<HTMLButtonElement>(null);
   const customerActionTrigger = useRef<HTMLButtonElement | null>(null);
-  const customerNameField = useRef<HTMLInputElement>(null);
+  const customerNameField = useRef<HTMLInputElement>(null!);
   const customers = customerState.data ?? [];
 
   const { filteredCustomers, customerNameCounts } = useMemo(() => {

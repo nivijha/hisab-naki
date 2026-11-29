@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '@/components/auth/auth-provider';
+import { useLanguage } from '@/lib/i18n/language';
 
 type NavItem = {
   href: string;
@@ -25,10 +26,10 @@ type NavItem = {
   match: (pathname: string) => boolean;
 };
 
-const NAV_ITEMS: NavItem[] = [
-  { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, match: (p) => p === '/dashboard' },
-  { href: '/transactions', label: 'Transactions', icon: List, match: (p) => p.startsWith('/transactions') },
-  { href: '/customers', label: 'Customers', icon: Users, match: (p) => p.startsWith('/customers') },
+const NAV_ITEMS: Array<Omit<NavItem,'label'> & {labelKey:string}> = [
+  { href: '/dashboard', labelKey: 'nav.dashboard', icon: LayoutDashboard, match: (p) => p === '/dashboard' },
+  { href: '/transactions', labelKey: 'nav.transactions', icon: List, match: (p) => p.startsWith('/transactions') },
+  { href: '/customers', labelKey: 'nav.customers', icon: Users, match: (p) => p.startsWith('/customers') },
 ];
 
 function cn(...values: Array<string | false | null | undefined>) {
@@ -49,6 +50,7 @@ export function DashboardSidebar({
   const pathname = usePathname();
   const router = useRouter();
   const { user, logout, clearSelectedBusiness, beginBusinessSwitch, selectedBusiness, status } = useAuth();
+  const { language, setLanguage, t } = useLanguage();
   const [message, setMessage] = useState('');
   const drawerRef = useRef<HTMLElement>(null);
 
@@ -107,7 +109,7 @@ export function DashboardSidebar({
           <Link
             href="/dashboard"
             className={cn('flex min-h-11 items-center gap-2 rounded-[8px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple', isCollapsed && 'justify-center')}
-            aria-label="HisabNaki dashboard"
+            aria-label="HisabNaki"
             onClick={closeMobile}
           >
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] bg-purple">
@@ -120,7 +122,7 @@ export function DashboardSidebar({
               type="button"
               onClick={closeMobile}
               className="flex h-11 w-11 items-center justify-center rounded-[8px] text-beige/80 hover:bg-white/10 hover:text-beige focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple"
-              aria-label="Close navigation menu"
+              aria-label={t('nav.closeMenu')}
             >
               <X className="h-5 w-5" aria-hidden="true" />
             </button>
@@ -132,7 +134,7 @@ export function DashboardSidebar({
                 'flex h-11 w-11 items-center justify-center rounded-[8px] text-beige/70 hover:bg-white/10 hover:text-beige focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple',
                 isCollapsed && 'absolute -right-4 top-7 z-10 h-8 w-8 rounded-full border border-beige/15 bg-forest-dark shadow-soft'
               )}
-              aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              aria-label={collapsed ? t('nav.expandSidebar') : t('nav.collapseSidebar')}
               aria-expanded={!collapsed}
             >
               {collapsed ? <ChevronRight className="h-4 w-4" aria-hidden="true" /> : <ChevronLeft className="h-4 w-4" aria-hidden="true" />}
@@ -140,9 +142,10 @@ export function DashboardSidebar({
           )}
         </div>
 
-        <nav aria-label="Dashboard navigation" className="flex-1 overflow-y-auto px-2 py-4">
+        <nav aria-label={t('nav.dashboardNav')} className="flex-1 overflow-y-auto px-2 py-4">
           <ul className="space-y-1">
-            {NAV_ITEMS.map(({ href, label, icon: Icon, match }) => {
+            {NAV_ITEMS.map(({ href, labelKey, icon: Icon, match }) => {
+              const label = t(labelKey);
               const active = match(pathname);
               return (
                 <li key={href}>
@@ -169,14 +172,14 @@ export function DashboardSidebar({
                 <button
                   type="button"
                   onClick={switchBusiness}
-                  title={isCollapsed ? 'Switch Business' : undefined}
+                  title={isCollapsed ? t('nav.switchBusiness') : undefined}
                   className={cn(
                     'group flex min-h-11 w-full items-center gap-3 rounded-[10px] px-3 text-sm font-medium text-beige/75 transition-colors hover:bg-white/10 hover:text-beige focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple',
                     isCollapsed && 'justify-center px-0'
                   )}
                 >
                   <Building2 className="h-5 w-5 shrink-0 text-beige/70 group-hover:text-beige" aria-hidden="true" />
-                  {!isCollapsed && <span className="truncate">Switch Business</span>}
+                  {!isCollapsed && <span className="truncate">{t('nav.switchBusiness')}</span>}
                 </button>
               </li>
             )}
@@ -187,14 +190,18 @@ export function DashboardSidebar({
           {message && !isCollapsed && (
             <div role="alert" className="mb-2 rounded-[10px] border border-beige/15 bg-white/10 p-3 text-xs leading-5 text-beige">
               <p>{message}</p>
-              <button type="button" onClick={() => setMessage('')} className="mt-1 font-semibold underline underline-offset-2">Dismiss</button>
+              <button type="button" onClick={() => setMessage('')} className="mt-1 font-semibold underline underline-offset-2">{t('common.dismiss')}</button>
             </div>
           )}
+          <div className={cn('mb-2 flex items-center rounded-[10px] bg-white/5 p-1', isCollapsed ? 'flex-col gap-1' : 'gap-1')}>
+            <button type="button" onClick={() => setLanguage('en')} className={cn('min-h-9 rounded-[8px] px-2 text-xs font-semibold transition-colors', language === 'en' ? 'bg-purple text-forest-dark' : 'text-beige/75 hover:bg-white/10', isCollapsed ? 'w-full' : 'flex-1')} aria-pressed={language === 'en'}>EN</button>
+            <button type="button" onClick={() => setLanguage('hi')} className={cn('min-h-9 rounded-[8px] px-2 text-xs font-semibold transition-colors', language === 'hi' ? 'bg-purple text-forest-dark' : 'text-beige/75 hover:bg-white/10', isCollapsed ? 'w-full' : 'flex-1')} aria-pressed={language === 'hi'}>हिं</button>
+          </div>
           <div className={cn('rounded-[12px] bg-white/5 p-2', isCollapsed && 'bg-transparent p-0')}>
             <Link
               href="/profile"
               onClick={closeMobile}
-              title={isCollapsed ? 'Profile' : undefined}
+              title={isCollapsed ? t('nav.profile') : undefined}
               className={cn(
                 'flex min-h-11 items-center gap-3 rounded-[10px] px-2 py-2 text-left hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple',
                 pathname.startsWith('/profile') && 'bg-purple/20',
@@ -207,21 +214,21 @@ export function DashboardSidebar({
               {!isCollapsed && (
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium text-beige">{user?.name ?? 'User'}</p>
-                  <p className="truncate text-xs text-beige/60">{user?.email ?? user?.phone ?? 'Profile'}</p>
+                  <p className="truncate text-xs text-beige/60">{user?.email ?? user?.phone ?? t('nav.profile')}</p>
                 </div>
               )}
             </Link>
             <button
               type="button"
               onClick={handleLogout}
-              title={isCollapsed ? 'Sign out' : undefined}
+              title={isCollapsed ? t('nav.signOut') : undefined}
               className={cn(
                 'mt-1 flex min-h-11 w-full items-center gap-3 rounded-[10px] px-2 text-sm font-medium text-beige/75 hover:bg-red-500/15 hover:text-red-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple',
                 isCollapsed && 'justify-center px-0'
               )}
             >
               <LogOut className="h-5 w-5 shrink-0" aria-hidden="true" />
-              {!isCollapsed && <span>Sign out</span>}
+              {!isCollapsed && <span>{t('nav.signOut')}</span>}
             </button>
           </div>
         </div>
@@ -232,7 +239,7 @@ export function DashboardSidebar({
   return (
     <>
       <div className="fixed inset-x-0 top-0 z-40 flex h-16 items-center justify-between border-b border-beige/10 bg-forest px-4 md:hidden">
-        <Link href="/dashboard" className="flex min-h-11 items-center gap-2" aria-label="HisabNaki dashboard">
+        <Link href="/dashboard" className="flex min-h-11 items-center gap-2" aria-label="HisabNaki">
           <div className="flex h-8 w-8 items-center justify-center rounded-[8px] bg-purple">
             <Mic className="h-5 w-5 text-forest" aria-hidden="true" />
           </div>
@@ -242,7 +249,7 @@ export function DashboardSidebar({
           type="button"
           onClick={() => onMobileOpenChange(true)}
           className="flex h-11 w-11 items-center justify-center rounded-[8px] text-beige hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple"
-          aria-label="Open navigation menu"
+          aria-label={t('nav.openMenu')}
           aria-expanded={mobileOpen}
           aria-controls="dashboard-mobile-drawer"
         >

@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
 import { useAuth } from '@/components/auth/auth-provider';
+import { useLanguage } from '@/lib/i18n/language';
+import { transliterateName, formatDisplayDate } from '@/lib/i18n/display';
 import { apiClient, ApiError } from '@/lib/api-client';
 import { formatInrAmount, readInrAmount } from '@/lib/inr';
 import { isSupportedPreviewWrite, normalizeTransactionPreview, type TransactionPreview } from '@/lib/preview-contract';
@@ -80,11 +82,11 @@ const formatDate = (value: string) =>
   });
 
 const statCards = [
-  { key: 'todaysSales', label: "Today's Sales", icon: <IndianRupee className="h-5 w-5" />, color: 'text-purple bg-purple/5' },
-  { key: 'todaysExpenses', label: "Today's Expenses", icon: <CreditCard className="h-5 w-5" />, color: 'text-forest-dark bg-forest/5' },
-  { key: 'paymentsReceived', label: "Today's payments received", icon: <TrendingUp className="h-5 w-5" />, color: 'text-purple bg-purple/5' },
-  { key: 'newCredit', label: "Today's new credit", icon: <IndianRupee className="h-5 w-5" />, color: 'text-purple bg-purple/5' },
-  { key: 'totalOutstanding', label: 'Total Outstanding', icon: <Users className="h-5 w-5" />, color: 'text-forest bg-beige' },
+  { key: 'todaysSales', labelKey: 'dashboard.todaysSales', icon: <IndianRupee className="h-5 w-5" />, color: 'text-purple bg-purple/5' },
+  { key: 'todaysExpenses', labelKey: 'dashboard.todaysExpenses', icon: <CreditCard className="h-5 w-5" />, color: 'text-forest-dark bg-forest/5' },
+  { key: 'paymentsReceived', labelKey: 'dashboard.paymentsReceived', icon: <TrendingUp className="h-5 w-5" />, color: 'text-purple bg-purple/5' },
+  { key: 'newCredit', labelKey: 'dashboard.newCredit', icon: <IndianRupee className="h-5 w-5" />, color: 'text-purple bg-purple/5' },
+  { key: 'totalOutstanding', labelKey: 'dashboard.totalOutstanding', icon: <Users className="h-5 w-5" />, color: 'text-forest bg-beige' },
 ] as const;
 
 const readOnlyPreviewIntents = new Set([
@@ -233,20 +235,16 @@ function normalizeCustomerLedger(value: unknown): CustomerLedger | null {
   };
 }
 
-function TransactionRows({ transactions, customerLedger = false, onViewDetails }: {
-  transactions: Transaction[];
-  customerLedger?: boolean;
-  onViewDetails?: (id: string, opener: HTMLButtonElement) => void;
-}) {
+function TransactionRows({ transactions, customerLedger = false, onViewDetails, language = 'en' }: { transactions: Transaction[]; customerLedger?: boolean; onViewDetails?: (id: string, opener: HTMLButtonElement) => void; language?: 'en' | 'hi'; }) {
   return (
     <ul className="divide-y divide-forest/10" role="list">
       {transactions.map(transaction => (
         <li key={transaction.id} className="flex min-w-0 flex-col items-stretch justify-between gap-3 py-3 first:pt-1 sm:flex-row sm:items-center">
           <div className="min-w-0 flex-1 break-words">
             {customerLedger ? (
-              <p className="text-sm font-semibold leading-5 text-forest">{transaction.description || 'Transaction'}</p>
+              <p className="text-sm font-semibold leading-5 text-forest">{transaction.description || (language === 'hi' ? 'लेन-देन' : 'Transaction')}</p>
             ) : (
-              <p className="text-sm font-semibold leading-5 text-forest">{transaction.customer?.name || 'General'}</p>
+              <p className="text-sm font-semibold leading-5 text-forest">{transaction.customer?.name ? transliterateName(transaction.customer.name, language) : (language === 'hi' ? 'सामान्य' : 'General')}</p>
             )}
             <p className="mt-1 text-xs leading-5 text-muted [overflow-wrap:anywhere]">
               {!customerLedger && `${transaction.description || 'Transaction'} • `}
@@ -272,8 +270,9 @@ function TransactionRows({ transactions, customerLedger = false, onViewDetails }
 }
 
 function TransactionDetails({ id, onClose }: { id: string; onClose: () => void }) {
-  const sectionId = `transaction-details-${id}`;
-  const { state, load } = useDashboardPanel<Transaction>(`/api/transactions/${encodeURIComponent(id)}`, normalizeTransaction, true);
+  const sectionId = `transaction-details-{id}`;
+  const { language } = useLanguage();
+  const { state, load } = useDashboardPanel<Transaction>(`/api/transactions/{encodeURIComponent(id)}`, normalizeTransaction, true);
   const detail = state.status === 'success' && state.data.id === id ? state.data : null;
 
   return (
@@ -287,9 +286,9 @@ function TransactionDetails({ id, onClose }: { id: string; onClose: () => void }
           <dt className="font-medium text-muted">Type</dt><dd className="font-semibold text-forest">{detail.type === 'PAYMENT' ? 'Repayment' : detail.type === 'CREDIT' ? 'Credit' : detail.type}</dd>
           <dt className="font-medium text-muted">Status</dt><dd><TransactionDetailStatus status={detail.status} /></dd>
           <dt className="font-medium text-muted">Amount</dt><dd className={`text-[clamp(0.75rem,4vw,1.125rem)] font-semibold [overflow-wrap:anywhere] ${detail.status === 'VOIDED' ? 'text-muted line-through decoration-muted' : 'text-forest'}`}>{formatInrAmount(detail.amount)}</dd>
-          <dt className="font-medium text-muted">Customer</dt><dd className="text-forest [overflow-wrap:anywhere]">{detail.customer?.name || 'No customer linked'}</dd>
+          <dt className="font-medium text-muted">Customer</dt><dd className="text-forest [overflow-wrap:anywhere]">{detail.customer?.name ? transliterateName(detail.customer.name, language) : (language === 'hi' ? 'कोई ग्राहक लिंक नहीं' : 'No customer linked')}</dd>
           <dt className="font-medium text-muted">Date</dt><dd className="text-forest">{formatDate(detail.createdAt)}</dd>
-          <dt className="font-medium text-muted">Description</dt><dd className="text-forest [overflow-wrap:anywhere]">{detail.description || 'No description provided'}</dd>
+          <dt className="font-medium text-muted">Description</dt><dd className="text-forest [overflow-wrap:anywhere]">{detail.description || (language === 'hi' ? 'कोई विवरण नहीं' : 'No description provided')}</dd>
           <dt className="font-medium text-muted">Transaction ID</dt><dd className="break-all font-mono text-xs text-forest">{detail.id}</dd>
         </dl>
       ) : <PanelError panel="transaction details" retry={load} focusTarget={`${sectionId}-title`} message={state.status === 'error' ? state.message : undefined} />}
@@ -298,6 +297,7 @@ function TransactionDetails({ id, onClose }: { id: string; onClose: () => void }
 }
 
 function HistoryEntries({ transactions }: { transactions: Transaction[] }) {
+  const { language } = useLanguage();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const detailTrigger = useRef<HTMLButtonElement | null>(null);
   const closeDetail = () => {
@@ -314,7 +314,7 @@ function HistoryEntries({ transactions }: { transactions: Transaction[] }) {
 
   return (
     <>
-      <TransactionRows transactions={transactions} onViewDetails={(id, opener) => {
+      <TransactionRows language={language} transactions={transactions} onViewDetails={(id, opener) => {
         detailTrigger.current = opener;
         setSelectedId(id);
       }} />
@@ -359,7 +359,8 @@ function LedgerSection({ id, title, onClose, children }: { id: string; title: st
 }
 
 function CustomerLedgerDetails({ customerId, onClose }: { customerId: string; onClose: () => void }) {
-  const sectionId = `customer-ledger-${customerId}`;
+  const sectionId = `customer-ledger-{customerId}`;
+  const { language } = useLanguage();
   const { state, load } = useDashboardPanel<CustomerLedger>(`/api/customers/${encodeURIComponent(customerId)}`, normalizeCustomerLedger, true);
   const ledger = state.status === 'success' && state.data.id === customerId ? state.data : null;
 
@@ -381,7 +382,7 @@ function CustomerLedgerDetails({ customerId, onClose }: { customerId: string; on
           {ledger.transactions.length > 0 ? (
             <>
               <p className="text-xs text-muted">Entries returned by the ledger: {ledger.transactions.length}. Older records may be outside this view.</p>
-              <TransactionRows transactions={ledger.transactions} customerLedger />
+              <TransactionRows language={language} transactions={ledger.transactions} customerLedger />
             </>
           ) : <p role="status" className="text-sm text-muted">No transactions for this customer.</p>}
         </>
@@ -412,6 +413,7 @@ function PanelError({ panel, retry, focusTarget, retained, message }: {
 
 export default function DashboardPage() {
   const { selectedBusiness, businessContextGeneration, financialOperationStatus, setFinancialOperationStatus } = useAuth();
+  const { language, t } = useLanguage();
   const { state: summaryState, load: loadDashboard } = useDashboardPanel<Summary>('/api/dashboard/summary', normalizeSummary);
   const { state: customerState, load: loadCustomers } = useDashboardPanel<Customer[]>('/api/customers', normalizeCustomers);
   const [customerSearch, setCustomerSearch] = useState('');
@@ -1080,10 +1082,10 @@ export default function DashboardPage() {
         <>
           {showHistory
             ? <HistoryEntries key={`${historyPage}-${historyType}-${historyCustomerId}-${historyFrom}-${historyTo}`} transactions={history?.transactions ?? []} />
-            : <TransactionRows transactions={transactions.slice(0, 5)} />}
+            : <TransactionRows language={language} transactions={transactions.slice(0, 5)} />}
         </>
       ) : !invalidActiveHistoryDates && transactionState.status === 'success' && (!showHistory || historyDataCurrent) && (
-        <div className="flex flex-col items-center justify-center py-8 text-muted">
+        <div className="flex min-h-[180px] flex-col items-center justify-center py-8 text-center text-muted">
           {!showHistory && <Clock className="mb-2 h-8 w-8 opacity-50" aria-hidden="true" />}
           <p className="text-sm">{showHistory ? 'No transactions returned.' : 'No recent transactions'}</p>
           {showHistory && (historyType || historyCustomerId || historyFrom || historyTo) && <p className="mt-1 text-xs">Try changing or resetting the filters.</p>}
@@ -1105,7 +1107,7 @@ export default function DashboardPage() {
         <div className="min-w-0 space-y-1">
           <label htmlFor="history-type" className="text-xs font-medium text-forest">Transaction type</label>
           <select id="history-type" value={historyType} onChange={event => setHistoryFiltersState(current => updateTransactionHistoryFilters(current, { type: event.target.value }))} className="min-h-11 w-full min-w-0 rounded-sm border border-forest/60 bg-white px-3 text-base text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">
-            <option value="">All transactions</option>
+            <option value="">{language === 'hi' ? 'सभी लेन-देन' : 'All transactions'}</option>
             <option value="CREDIT">Credit</option>
             <option value="PAYMENT">Payment</option>
             <option value="SALE">Sale</option>
@@ -1115,7 +1117,7 @@ export default function DashboardPage() {
         <div className="min-w-0 space-y-1">
           <label htmlFor="history-customer" className="text-xs font-medium text-forest">Customer</label>
           <select id="history-customer" value={historyCustomerId} onChange={event => setHistoryFiltersState(current => updateTransactionHistoryFilters(current, { customerId: event.target.value }))} className="min-h-11 w-full min-w-0 rounded-sm border border-forest/60 bg-white px-3 text-base text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">
-            <option value="">All customers</option>
+            <option value="">{language === 'hi' ? 'सभी ग्राहक' : 'All customers'}</option>
             {customers.map(customer => <option key={customer.id} value={customer.id}>{customer.name} · {customer.id}</option>)}
           </select>
         </div>
@@ -1140,15 +1142,15 @@ export default function DashboardPage() {
 return (<div className="min-w-0 space-y-6 sm:space-y-8">
       <header className="flex min-w-0 flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 flex-col items-start gap-2">
-          <p className="mb-1 text-xs font-semibold uppercase tracking-[0.16em] text-muted">Daily ledger</p>
+          <p className="mb-1 text-xs font-semibold uppercase tracking-[0.16em] text-muted">{t('dashboard.dailyLedger')}</p>
           <h1 className="text-[clamp(1.75rem,4vw,2.25rem)] font-bold leading-tight tracking-tight text-forest">{selectedBusiness?.businessName || summary?.businessName || 'Dashboard'}</h1>
-          <p className="text-sm leading-6 text-muted">Voice-first digital ledger</p>
+          <p className="text-sm leading-6 text-muted">{t('dashboard.subtitle')}</p>
         </div>
       </header>
 
       <ScrollReveal className="min-w-0 rounded-[14px] border border-forest/10 bg-white p-4 shadow-card sm:p-5">
         <div className="text-center">
-          <h2 id="voice-input" className="sr-only">Voice input</h2>
+          <h2 id="voice-input" className="sr-only">{t('dashboard.voiceInput')}</h2>
 
           <div className="relative flex flex-col items-center gap-3">
             <button
@@ -1160,7 +1162,7 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                   event.stopPropagation();
                   releaseRecognition(true);
                   setVoicePhase('idle');
-                  setVoiceFeedback('Microphone startup cancelled. You can try again when ready.');
+                  setVoiceFeedback(t('dashboard.micCancelled'));
                 }}
                 disabled={previewBusy || Boolean(voicePreview)}
                 aria-pressed={voicePhase === 'listening'}
@@ -1173,7 +1175,7 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                 </span>
               </button>
               {voicePhase === 'idle' && (
-              <p className="text-xs text-muted">Tap to speak</p>
+              <p className="text-xs text-muted">{t('dashboard.tapToSpeak')}</p>
             )}
 
             <div className="voice-status" role="status" aria-live="polite" aria-atomic="true">
@@ -1201,7 +1203,7 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                       }
                       setPreviewBusy(false);
                       setVoicePhase('idle');
-                      setVoiceFeedback('Interpretation cancelled. You can try speaking again.');
+                      setVoiceFeedback(t('dashboard.voiceCancelled'));
                     }}
                     className="mt-2 min-h-0 px-3 py-1.5 text-xs"
                     aria-label="Cancel interpretation"
@@ -1217,26 +1219,26 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                 <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-full px-4 py-1.5">{voiceFeedback}</p>
               )}
               {voicePhase === 'idle' && !voiceTranscript && !voicePreview && (
-                <p className="text-sm text-muted">Tap the microphone and speak in Hindi or Hinglish</p>
+                <p className="text-sm text-muted">{t('dashboard.tapToSpeak')}</p>
               )}
             </div>
           </div>
 
           <div id="voice-feedback" className="mt-4 min-h-[2.5rem] text-sm text-forest" aria-live="polite" aria-atomic="true">
             {voicePhase === 'idle' && !voiceTranscript && !voicePreview ? (
-              <p className="text-muted">Your words become ledger entries automatically.</p>
+              <p className="text-muted">{t('dashboard.subtitle')}</p>
             ) : (
               <p>{voiceFeedback}</p>
             )}
           </div>
 
           {voiceTranscript && <div className="mt-4 rounded-md border border-forest/10 bg-white p-3 text-left">
-            <p className="text-xs font-medium uppercase tracking-wide text-muted">Recognized speech</p>
+            <p className="text-xs font-medium uppercase tracking-wide text-muted">{t('dashboard.recognized')}</p>
             <p className="mt-1 [overflow-wrap:anywhere] text-sm text-forest">{voiceTranscript}</p>
           </div>}
 
           <div className="mx-auto mt-4 max-w-3xl rounded-[14px] border border-forest/10 bg-beige-light p-3 text-left sm:p-4">
-            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted">Try saying</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted">{t('dashboard.tryExample')}</p>
             <ul className="mt-2 grid gap-2 sm:grid-cols-2" role="list">
               <li className="flex min-h-11 items-center gap-2 rounded-[8px] border border-forest/10 bg-white px-3 py-2 text-sm leading-5 text-forest">
                 <Mic className="h-4 w-4 shrink-0 text-purple" aria-hidden="true" />
@@ -1260,8 +1262,8 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
           {voicePreview && <section aria-labelledby="voice-preview-title" className="mt-5 space-y-4 rounded-xl border border-forest/15 bg-white p-4 sm:p-6">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h3 id="voice-preview-title" className="font-semibold text-forest">Review transaction preview</h3>
-                <p className="mt-1 text-xs text-muted">This is a suggestion only — no transaction has been recorded yet.</p>
+                <h3 id="voice-preview-title" className="font-semibold text-forest">{t('dashboard.confirmTransaction')}</h3>
+                <p className="mt-1 text-xs text-muted">{t('dashboard.reviewBeforeSaving')}</p>
               </div>
               <Button type="button" variant="outline" size="sm" disabled={previewActionBusy !== null} onClick={clearVoicePreview}>
                 <X className="h-4 w-4 mr-1" aria-hidden="true" />
@@ -1273,7 +1275,7 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
               <dl className="grid min-w-0 gap-x-4 gap-y-3 text-sm sm:grid-cols-[auto_1fr]">
                 {voicePreview.type && (
                   <>
-                    <dt className="font-medium text-forest">Transaction type</dt>
+                    <dt className="font-medium text-forest">{t('dashboard.type')}</dt>
                     <dd className="flex items-center gap-2">
                       <span className="inline-flex items-center justify-center rounded-full bg-purple/20 px-2.5 py-0.5 text-xs font-semibold text-purple">
                         {voicePreview.type}
@@ -1286,7 +1288,7 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                 )}
                 {voicePreview.customerName && (
                   <>
-                    <dt className="font-medium text-forest">Customer</dt>
+                    <dt className="font-medium text-forest">{t('dashboard.customer')}</dt>
                     <dd className="break-words text-forest">
                       {voicePreview.customerName}
                       {voicePreview.customerId && <span className="text-xs text-muted ml-2">(ID: {voicePreview.customerId.slice(0, 8)}…)</span>}
@@ -1295,7 +1297,7 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                 )}
                 {typeof voicePreview.amount === 'number' && (
                   <>
-                    <dt className="font-medium text-forest">Amount</dt>
+                    <dt className="font-medium text-forest">{t('dashboard.amount')}</dt>
                     <dd className="text-[clamp(1rem,4vw,1.25rem)] font-bold text-forest [overflow-wrap:anywhere]">
                       {formatInrAmount(voicePreview.amount)}
                     </dd>
@@ -1303,7 +1305,7 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                 )}
                 {voicePreview.description && (
                   <>
-                    <dt className="font-medium text-forest">Description</dt>
+                    <dt className="font-medium text-forest">{t('dashboard.description')}</dt>
                     <dd className="break-words text-forest">{voicePreview.description}</dd>
                   </>
                 )}
@@ -1504,7 +1506,7 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
             <Card key={card.key} className="relative min-w-0 overflow-hidden p-4">
               <CardHeader className="flex-row items-start justify-between space-y-0 p-0">
                 <h3 className={`min-h-10 max-w-[9rem] text-sm font-medium leading-5 ${card.key === 'totalOutstanding' ? 'text-forest' : 'text-muted'}`}>
-                  {card.label}
+                  {t(card.labelKey)}
                 </h3>
                 <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] ${card.color}`}>{card.icon}</div>
               </CardHeader>
@@ -1564,7 +1566,7 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
       <div className="grid min-w-0 grid-cols-1 items-start gap-5 lg:grid-cols-2">
         <ScrollReveal delay={0.1} className="min-w-0 rounded-[14px] border border-forest/10 bg-white p-4 shadow-card sm:p-5">
           <CardHeader className="flex-row items-center justify-between gap-3 px-0 pt-0">
-            <CardTitle id="customers" tabIndex={-1} className="text-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest">Customers</CardTitle>
+            <CardTitle id="customers" tabIndex={-1} className="text-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest">{t('nav.customers')}</CardTitle>
             <Button ref={addCustomerTrigger} type="button" size="sm" className="shrink-0" disabled={mutationPending || mutationUncertain || financialOperationStatus !== 'idle'} onClick={openCreateCustomer}>
               Add customer
             </Button>
@@ -1612,7 +1614,7 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                   {customerFormError && !mutationUncertain && <p id="customer-form-error" role="alert" className="text-sm text-forest-dark">{customerFormError}</p>}
                   <div className="flex flex-wrap gap-2">
                     <Button type="submit" disabled={mutationPending || mutationUncertain || financialOperationStatus !== 'idle'}>{mutationPending ? 'Saving…' : customerEditor.mode === 'create' ? 'Save customer' : 'Save changes'}</Button>
-                    <Button type="button" variant="outline" disabled={mutationPending} onClick={() => closeCustomerForm()}>Cancel</Button>
+                    <Button type="button" variant="outline" disabled={mutationPending} onClick={() => closeCustomerForm()}>{t('dashboard.cancel')}</Button>
                   </div>
                 </form>
               )}
@@ -1665,7 +1667,7 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
               {customerState.status === 'loading' && customers.length > 0 && <p role="status" className="text-sm text-muted">Updating customers. Showing last loaded information.</p>}
               {customerState.status === 'error' && customers.length > 0 && <PanelError panel="customers" retry={loadCustomers} focusTarget="customers" message={customerState.message} retained />}
               {customerState.status === 'loading' && !customers.length ? (
-                <p role="status" className="flex min-h-28 items-center justify-center text-sm text-muted">Loading customers…</p>
+                <p role="status" className="flex min-h-28 items-center justify-center text-sm text-muted">{t('dashboard.loadingCustomers')}</p>
               ) : customerState.status === 'error' && !customers.length ? (
                 <div className="flex min-h-28 items-center justify-center">
                   <PanelError panel="customers" retry={loadCustomers} focusTarget="customers" message={customerState.message} />
@@ -1738,7 +1740,7 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
           <CardHeader className="px-0 pt-0">
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-x-3 sm:gap-y-0">
               <div className="flex items-center gap-3 min-w-0">
-                <CardTitle id="recent-transactions" tabIndex={-1} className="text-lg truncate">Recent transactions</CardTitle>
+                <CardTitle id="recent-transactions" tabIndex={-1} className="text-lg truncate">{t('dashboard.recentTransactions')}</CardTitle>
                 <Link
                   href="/transactions"
                   className="inline-flex items-center gap-1 text-xs font-medium text-forest underline underline-offset-2 hover:text-forest-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest shrink-0"
