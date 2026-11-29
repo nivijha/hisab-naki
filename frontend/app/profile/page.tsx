@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { PageHeader } from '@/components/layout/page-header';
 import { useAuth } from '@/components/auth/auth-provider';
 import { fetchUserProfile, type UserProfile } from '@/lib/profile-api';
 import { ApiError } from '@/lib/api-client';
@@ -55,7 +56,7 @@ export default function ProfilePage() {
   if (loading) {
     return (
       <div className="mx-auto max-w-2xl">
-              <div className="rounded-xl border border-forest/10 bg-white shadow-soft p-8 text-center">
+              <div className="surface-card p-8 text-center">
                 <div className="animate-pulse flex justify-center">
                   <div className="h-8 w-40 bg-beige-light rounded" />
                 </div>
@@ -83,10 +84,7 @@ export default function ProfilePage() {
 
   return (
     <div className="mx-auto max-w-2xl">
-            <header className="mb-8">
-              <h1 className="text-3xl font-semibold text-forest">Profile</h1>
-              <p className="mt-1 text-muted">Manage your account settings</p>
-            </header>
+            <PageHeader title="Profile" description="Manage your account settings" />
 
             {error && (
               <div className="mb-6 rounded-md p-4 text-sm" role="alert" aria-live="polite">
@@ -101,11 +99,11 @@ export default function ProfilePage() {
               </CardHeader>
               <CardContent className="space-y-6">
                 <div>
-                  <label className="block text-sm font-medium text-forest mb-1">{t('profile.displayName')}</label>
+                  <label className="field-label">{t('profile.displayName')}</label>
                   <input
                     type="text"
                     value={profile.name}
-                    className="w-full min-h-11 rounded-sm border border-forest/20 bg-beige px-3 py-2 text-sm text-forest/60 focus:outline-none"
+                    className="form-control"
                     readOnly
                     disabled
                   />
@@ -113,22 +111,22 @@ export default function ProfilePage() {
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
-                    <label className="block text-sm font-medium text-forest mb-1">{t('profile.email')}</label>
+                    <label className="field-label">{t('profile.email')}</label>
                     <input
                       type="email"
                       value={profile.email ?? ''}
-                      className="w-full min-h-11 rounded-sm border border-forest/20 bg-beige px-3 py-2 text-sm text-forest/60 focus:outline-none"
+                      className="form-control"
                       readOnly
                       disabled
                     />
                     <p className="mt-1 text-xs text-muted">{t('profile.emailCannotChange')}</p>
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-forest mb-1">{t('profile.phone')}</label>
+                    <label className="field-label">{t('profile.phone')}</label>
                     <input
                       type="tel"
                       value={profile.phone ?? ''}
-                      className="w-full min-h-11 rounded-sm border border-forest/20 bg-beige px-3 py-2 text-sm text-forest/60 focus:outline-none"
+                      className="form-control"
                       readOnly
                       disabled
                     />

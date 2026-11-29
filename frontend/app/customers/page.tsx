@@ -3,10 +3,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Plus, Search, X, Users, Edit, Trash2, Eye } from 'lucide-react';
+import { Plus, Search, X, Users, Edit, Trash2, Eye } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
+import { PageHeader } from '@/components/layout/page-header';
 import { DashboardAccessBoundary } from '@/components/auth/dashboard-access-boundary';
 import { useAuth } from '@/components/auth/auth-provider';
 import { apiClient, ApiError } from '@/lib/api-client';
@@ -139,8 +140,8 @@ function SearchInput({ value, onChange, onClear, placeholder, autoFocus = false 
   }, [autoFocus]);
 
   return (
-    <div className="relative">
-      <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted pointer-events-none" aria-hidden="true" />
+    <div className="search-control">
+      <Search className="search-control__icon h-4 w-4" aria-hidden="true" />
       <input
         ref={inputRef}
         type="search"
@@ -148,7 +149,7 @@ function SearchInput({ value, onChange, onClear, placeholder, autoFocus = false 
         onChange={(e: React.ChangeEvent<HTMLInputElement>) => onChange(e.target.value)}
         placeholder={placeholder}
         autoComplete="off"
-        className="min-h-11 w-full rounded-sm border border-forest/60 bg-white pl-10 pr-14 py-2 text-base text-forest placeholder:text-muted focus:border-forest focus:outline-2 focus:outline-offset-2 focus:outline-forest"
+        className="form-control"
       />
       {value && (
         <Button
@@ -201,7 +202,7 @@ function CustomerCard({
                 <p className="font-semibold text-forest text-base leading-snug break-words">{customer.name}</p>
                 {duplicate && <p className="mt-0.5 text-xs text-muted">Customer ID {customer.id}</p>}
               </div>
-              <span className="shrink-0 whitespace-nowrap rounded-full bg-purple/10 px-2.5 py-0.5 text-xs font-semibold text-forest">
+              <span className="ui-badge ui-badge--accent shrink-0 whitespace-nowrap">
                 {customer.transactionCount} txn{customer.transactionCount !== 1 ? 's' : ''}
               </span>
             </div>
@@ -309,7 +310,7 @@ function CustomerForm({
       </div>
 
       <div className="space-y-1">
-        <label htmlFor="customer-name-input" className="text-sm font-medium text-forest">
+        <label htmlFor="customer-name-input" className="field-label">
           Customer name <span aria-hidden="true">*</span>
         </label>
         <input
@@ -320,13 +321,13 @@ function CustomerForm({
           autoComplete="off"
           value={nameInput}
           onChange={e => onNameChange(e.target.value)}
-          className="min-h-11 w-full rounded-sm border border-forest/60 bg-white px-3 py-2 text-base text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+          className="form-control"
           disabled={disabled}
         />
       </div>
 
       <div className="space-y-1">
-        <label htmlFor="customer-phone-input" className="text-sm font-medium text-forest">
+        <label htmlFor="customer-phone-input" className="field-label">
           Phone number <span className="font-normal text-muted">(optional)</span>
         </label>
         <input
@@ -336,7 +337,7 @@ function CustomerForm({
           autoComplete="off"
           value={phoneInput}
           onChange={e => onPhoneChange(e.target.value)}
-          className="min-h-11 w-full rounded-sm border border-forest/60 bg-white px-3 py-2 text-base text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+          className="form-control"
           disabled={disabled}
         />
       </div>
@@ -379,7 +380,7 @@ function DeleteConfirmation({
       role="dialog"
       aria-labelledby="delete-customer-title"
       aria-describedby="delete-customer-identity delete-customer-warning"
-      className="space-y-4 rounded-lg border border-forest/20 bg-beige-light p-4 sm:p-5 text-forest"
+      className="dialog-surface space-y-4 text-forest"
       onKeyDown={e => {
         if (e.key !== 'Escape' || disabled) return;
         e.preventDefault();
@@ -766,27 +767,16 @@ export default function CustomersPage() {
 
   return (
     <DashboardAccessBoundary>
-      <div className="mx-auto w-full max-w-[1200px] min-w-0 space-y-6 px-4 py-6 sm:space-y-8 sm:px-6 sm:py-8">
-        {/* Page Header */}
-        <header className="flex min-w-0 flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex min-w-0 flex-col items-start gap-2">
-            <Link
-              href="/dashboard"
-              className="inline-flex min-h-11 max-w-full shrink-0 items-center gap-2 text-sm font-medium text-forest underline underline-offset-4 hover:text-forest-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
-              aria-label="Back to dashboard"
-            >
-              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              Back to dashboard
-            </Link>
-            <div className="flex min-w-0 flex-col items-start gap-1">
-              <h1 className="min-w-0 break-words text-[clamp(1.5rem,4vw,2rem)] font-bold leading-tight tracking-tight text-forest">Customers</h1>
-              <p className="text-sm leading-6 text-muted">Manage customers for {selectedBusiness?.businessName}</p>
-            </div>
-          </div>
-        </header>
+      <div className="min-w-0 space-y-6 sm:space-y-8">
+        <PageHeader
+          title="Customers"
+          description={`Manage customers for ${selectedBusiness?.businessName ?? 'your business'}`}
+          backHref="/dashboard"
+          backLabel="Back to dashboard"
+        />
 
         {/* Customer Overview Section */}
-        <ScrollReveal className="min-w-0 rounded-[14px] border border-forest/10 bg-white shadow-card">
+        <ScrollReveal className="surface-card">
           <div className="flex flex-col gap-4 p-4 sm:p-5">
             {/* Section Header with Add button */}
             <div className="flex flex-wrap items-center justify-between gap-3">

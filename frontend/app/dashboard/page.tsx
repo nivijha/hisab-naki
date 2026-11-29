@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import Link from 'next/link';
-import { Mic, Clock, TrendingUp, CreditCard, Users, IndianRupee, X, HelpCircle, ArrowRight, List } from 'lucide-react';
+import { Mic, Clock, TrendingUp, CreditCard, Users, IndianRupee, X, HelpCircle, ArrowRight, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
+import { PageHeader } from '@/components/layout/page-header';
 import { useAuth } from '@/components/auth/auth-provider';
 import { useLanguage } from '@/lib/i18n/language';
 import { transliterateName, formatDisplayDate } from '@/lib/i18n/display';
@@ -255,8 +256,8 @@ function TransactionRows({ transactions, customerLedger = false, onViewDetails, 
             <p className={`text-xs font-bold [overflow-wrap:anywhere] sm:text-sm ${transaction.status === 'VOIDED' ? 'text-muted line-through decoration-muted' : 'text-forest'}`}>
               {formatInrAmount(transaction.amount)}
             </p>
-            <p className={`mt-0.5 inline-block max-w-full rounded-full px-2 text-xs font-medium ${
-              transaction.status === 'VOIDED' ? 'bg-beige-light text-muted' : transaction.type === 'PAYMENT' ? 'bg-purple/10 text-forest' : transaction.type === 'CREDIT' ? 'bg-beige text-forest' : 'text-muted'
+            <p className={`ui-badge mt-0.5 max-w-full ${
+              transaction.status === 'VOIDED' ? 'ui-badge--neutral' : transaction.type === 'PAYMENT' ? 'ui-badge--accent' : transaction.type === 'CREDIT' ? 'ui-badge--success' : 'ui-badge--neutral'
             }`}>
               {transaction.status === 'VOIDED' ? `Voided ${transaction.type === 'PAYMENT' ? 'repayment' : transaction.type.toLowerCase()}` : transaction.type === 'PAYMENT' ? 'Repayment' : transaction.type === 'CREDIT' ? 'Credit' : transaction.type}
             </p>
@@ -1106,7 +1107,7 @@ export default function DashboardPage() {
       <div className="grid min-w-0 gap-3 sm:grid-cols-2">
         <div className="min-w-0 space-y-1">
           <label htmlFor="history-type" className="text-xs font-medium text-forest">Transaction type</label>
-          <select id="history-type" value={historyType} onChange={event => setHistoryFiltersState(current => updateTransactionHistoryFilters(current, { type: event.target.value }))} className="min-h-11 w-full min-w-0 rounded-sm border border-forest/60 bg-white px-3 text-base text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">
+          <select id="history-type" value={historyType} onChange={event => setHistoryFiltersState(current => updateTransactionHistoryFilters(current, { type: event.target.value }))} className="form-control min-w-0">
             <option value="">{language === 'hi' ? 'सभी लेन-देन' : 'All transactions'}</option>
             <option value="CREDIT">Credit</option>
             <option value="PAYMENT">Payment</option>
@@ -1116,18 +1117,18 @@ export default function DashboardPage() {
         </div>
         <div className="min-w-0 space-y-1">
           <label htmlFor="history-customer" className="text-xs font-medium text-forest">Customer</label>
-          <select id="history-customer" value={historyCustomerId} onChange={event => setHistoryFiltersState(current => updateTransactionHistoryFilters(current, { customerId: event.target.value }))} className="min-h-11 w-full min-w-0 rounded-sm border border-forest/60 bg-white px-3 text-base text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">
+          <select id="history-customer" value={historyCustomerId} onChange={event => setHistoryFiltersState(current => updateTransactionHistoryFilters(current, { customerId: event.target.value }))} className="form-control min-w-0">
             <option value="">{language === 'hi' ? 'सभी ग्राहक' : 'All customers'}</option>
             {customers.map(customer => <option key={customer.id} value={customer.id}>{customer.name} · {customer.id}</option>)}
           </select>
         </div>
         <div className="min-w-0 space-y-1">
           <label htmlFor="history-from" className="text-xs font-medium text-forest">From date</label>
-          <input id="history-from" type="date" max={historyTo || undefined} value={historyFrom} onChange={event => setHistoryFiltersState(current => updateTransactionHistoryFilters(current, { from: event.target.value }))} className="min-h-11 w-full min-w-0 rounded-sm border border-forest/60 bg-white px-3 text-base text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest" />
+          <input id="history-from" type="date" max={historyTo || undefined} value={historyFrom} onChange={event => setHistoryFiltersState(current => updateTransactionHistoryFilters(current, { from: event.target.value }))} className="form-control min-w-0" />
         </div>
         <div className="min-w-0 space-y-1">
           <label htmlFor="history-to" className="text-xs font-medium text-forest">To date</label>
-          <input id="history-to" type="date" min={historyFrom || undefined} value={historyTo} onChange={event => setHistoryFiltersState(current => updateTransactionHistoryFilters(current, { to: event.target.value }))} className="min-h-11 w-full min-w-0 rounded-sm border border-forest/60 bg-white px-3 text-base text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest" />
+          <input id="history-to" type="date" min={historyFrom || undefined} value={historyTo} onChange={event => setHistoryFiltersState(current => updateTransactionHistoryFilters(current, { to: event.target.value }))} className="form-control min-w-0" />
         </div>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-forest/10 pt-2">
@@ -1140,15 +1141,13 @@ export default function DashboardPage() {
   ) : null;
 
 return (<div className="min-w-0 space-y-6 sm:space-y-8">
-      <header className="flex min-w-0 flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex min-w-0 flex-col items-start gap-2">
-          <p className="mb-1 text-xs font-semibold uppercase tracking-[0.16em] text-muted">{t('dashboard.dailyLedger')}</p>
-          <h1 className="text-[clamp(1.75rem,4vw,2.25rem)] font-bold leading-tight tracking-tight text-forest">{selectedBusiness?.businessName || summary?.businessName || 'Dashboard'}</h1>
-          <p className="text-sm leading-6 text-muted">{t('dashboard.subtitle')}</p>
-        </div>
-      </header>
+      <PageHeader
+        eyebrow={t('dashboard.dailyLedger')}
+        title={selectedBusiness?.businessName || summary?.businessName || 'Dashboard'}
+        description={t('dashboard.subtitle')}
+      />
 
-      <ScrollReveal className="min-w-0 rounded-[14px] border border-forest/10 bg-white p-4 shadow-card sm:p-5">
+      <ScrollReveal className="surface-card p-4 sm:p-5">
         <div className="text-center">
           <h2 id="voice-input" className="sr-only">{t('dashboard.voiceInput')}</h2>
 
@@ -1526,36 +1525,6 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
           })}
         </ScrollReveal>
 
-        <ScrollReveal delay={0.05} className="rounded-[14px] border border-forest/10 bg-white p-4 shadow-card sm:p-5">
-          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-            <div className="flex min-w-0 items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] bg-purple/10">
-                <List className="h-5 w-5 text-purple" aria-hidden="true" />
-              </div>
-              <div className="min-w-0">
-                <h3 className="text-base font-semibold text-forest">Quick actions</h3>
-                <p className="mt-0.5 text-xs leading-5 text-muted">Open a detailed ledger or customer view</p>
-              </div>
-            </div>
-            <div className="grid grid-cols-1 gap-2 min-[375px]:grid-cols-2 sm:flex sm:flex-wrap">
-              <Link
-                href="/transactions"
-                className="inline-flex items-center gap-1.5 min-h-11 px-4 rounded-lg border border-forest/20 bg-white text-sm font-medium text-forest hover:bg-beige-light hover:border-forest/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest transition-colors"
-              >
-                <List className="h-4 w-4" aria-hidden="true" />
-                View all transactions
-              </Link>
-              <Link
-                href="/customers"
-                className="inline-flex items-center gap-1.5 min-h-11 px-4 rounded-lg border border-forest/20 bg-white text-sm font-medium text-forest hover:bg-beige-light hover:border-forest/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest transition-colors"
-              >
-                <Users className="h-4 w-4" aria-hidden="true" />
-                Manage customers
-              </Link>
-            </div>
-          </div>
-        </ScrollReveal>
-
         {summaryState.status === 'loading' && (
           <p role="status" className={summary ? 'mt-2 text-center text-sm text-muted' : 'sr-only'}>
             {summary ? 'Updating dashboard summary. Showing last loaded amounts.' : 'Loading dashboard summary…'}
@@ -1564,7 +1533,7 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
       </section>
 
       <div className="grid min-w-0 grid-cols-1 items-start gap-5 lg:grid-cols-2">
-        <ScrollReveal delay={0.1} className="min-w-0 rounded-[14px] border border-forest/10 bg-white p-4 shadow-card sm:p-5">
+        <ScrollReveal delay={0.1} className="surface-card p-4 sm:p-5">
           <CardHeader className="flex-row items-center justify-between gap-3 px-0 pt-0">
             <CardTitle id="customers" tabIndex={-1} className="text-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest">{t('nav.customers')}</CardTitle>
             <Button ref={addCustomerTrigger} type="button" size="sm" className="shrink-0" disabled={mutationPending || mutationUncertain || financialOperationStatus !== 'idle'} onClick={openCreateCustomer}>
@@ -1605,11 +1574,11 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                   </div>
                   <div className="space-y-1">
                     <label htmlFor="customer-name-input" className="text-sm font-medium text-forest">Customer name <span aria-hidden="true">*</span></label>
-                    <input ref={customerNameField} id="customer-name-input" name="name" required autoComplete="off" value={customerNameInput} onChange={event => setCustomerNameInput(event.target.value)} aria-describedby={mutationUncertain ? 'customer-mutation-warning' : customerFormError ? 'customer-form-error' : undefined} className="min-h-11 w-full rounded-sm border border-forest/60 bg-white px-3 py-2 text-base text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest" />
+                    <input ref={customerNameField} id="customer-name-input" name="name" required autoComplete="off" value={customerNameInput} onChange={event => setCustomerNameInput(event.target.value)} aria-describedby={mutationUncertain ? 'customer-mutation-warning' : customerFormError ? 'customer-form-error' : undefined} className="form-control" />
                   </div>
                   <div className="space-y-1">
                     <label htmlFor="customer-phone-input" className="text-sm font-medium text-forest">Phone number <span className="font-normal text-muted">(optional)</span></label>
-                    <input id="customer-phone-input" name="phone" type="tel" autoComplete="off" value={customerPhoneInput} onChange={event => setCustomerPhoneInput(event.target.value)} aria-describedby={mutationUncertain ? 'customer-mutation-warning' : customerFormError ? 'customer-form-error' : undefined} className="min-h-11 w-full rounded-sm border border-forest/60 bg-white px-3 py-2 text-base text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest" />
+                    <input id="customer-phone-input" name="phone" type="tel" autoComplete="off" value={customerPhoneInput} onChange={event => setCustomerPhoneInput(event.target.value)} aria-describedby={mutationUncertain ? 'customer-mutation-warning' : customerFormError ? 'customer-form-error' : undefined} className="form-control" />
                   </div>
                   {customerFormError && !mutationUncertain && <p id="customer-form-error" role="alert" className="text-sm text-forest-dark">{customerFormError}</p>}
                   <div className="flex flex-wrap gap-2">
@@ -1619,7 +1588,7 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                 </form>
               )}
               {deleteTarget && (
-                <section role="dialog" aria-labelledby="delete-customer-title" aria-describedby="delete-customer-identity delete-customer-warning" className="space-y-3 rounded-lg border border-forest/20 bg-beige-light p-4 text-forest" onKeyDown={event => {
+                <section role="dialog" aria-labelledby="delete-customer-title" aria-describedby="delete-customer-identity delete-customer-warning" className="dialog-surface space-y-3 text-forest" onKeyDown={event => {
                   if (event.key !== 'Escape' || mutationPending) return;
                   event.preventDefault();
                   event.stopPropagation();
@@ -1639,8 +1608,9 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
               )}
               {customers.length > 0 && (
                 <div className="space-y-1">
-                  <label htmlFor="customer-search" className="text-sm font-medium text-forest">Search customers</label>
-                  <div className="relative">
+                  <label htmlFor="customer-search" className="field-label">Search customers</label>
+                  <div className="search-control">
+                    <Search className="search-control__icon h-4 w-4" aria-hidden="true" />
                     <input
                       ref={searchInput}
                       id="customer-search"
@@ -1654,7 +1624,7 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                         event.preventDefault();
                         clearSearch();
                       }}
-                      className="block min-h-11 w-full rounded-sm border border-forest/60 bg-white py-2 pl-3 pr-16 text-base text-forest placeholder:text-muted focus:border-forest focus:outline-2 focus:outline-offset-2 focus:outline-forest [&::-webkit-search-cancel-button]:hidden"
+                      className="form-control [&::-webkit-search-cancel-button]:hidden"
                     />
                     {customerSearch && (
                       <Button type="button" variant="link" size="sm" aria-label="Clear search" onClick={clearSearch} className="absolute inset-y-0 right-0">
@@ -1686,7 +1656,7 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                             <p className="mt-0.5 text-xs leading-5 text-muted [overflow-wrap:anywhere]">{customer.phone || 'No phone saved'}</p>
                             {duplicate && <p className="text-xs text-muted [overflow-wrap:anywhere]">Customer ID {customer.id}</p>}
                           </div>
-                          <span className="shrink-0 whitespace-nowrap rounded-full bg-purple/10 px-2.5 py-0.5 text-xs font-semibold text-forest">
+                          <span className="ui-badge ui-badge--accent shrink-0 whitespace-nowrap">
                             {customer.transactionCount} txns
                           </span>
                         </div>
@@ -1736,7 +1706,7 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
           </CardContent>
         </ScrollReveal>
 
-        <ScrollReveal delay={0.2} className="min-w-0 rounded-[14px] border border-forest/10 bg-white p-4 shadow-card sm:p-5">
+        <ScrollReveal delay={0.2} className="surface-card p-4 sm:p-5">
           <CardHeader className="px-0 pt-0">
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-x-3 sm:gap-y-0">
               <div className="flex items-center gap-3 min-w-0">
@@ -1787,7 +1757,7 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                       <div className="grid min-w-0 grid-cols-1 gap-2.5 sm:grid-cols-2">
                       <div className="min-w-0 space-y-0.5">
                         <label htmlFor="manual-transaction-type" className="text-sm font-medium text-forest">Transaction type</label>
-                        <select ref={manualTypeField} id="manual-transaction-type" value={manualType} onChange={event => { setManualType(event.target.value as typeof manualType); setManualError(''); }} className="min-h-10 w-full min-w-0 rounded-sm border border-forest/60 bg-white px-3 text-sm text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">
+                        <select ref={manualTypeField} id="manual-transaction-type" value={manualType} onChange={event => { setManualType(event.target.value as typeof manualType); setManualError(''); }} className="form-control min-w-0">
                           <option value="CREDIT">Credit</option>
                           <option value="PAYMENT">Payment</option>
                           <option value="SALE">Sale</option>
@@ -1796,19 +1766,19 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                       </div>
                       <div className="min-w-0 space-y-0.5">
                         <label htmlFor="manual-customer" className="text-sm font-medium text-forest">Customer {manualType === 'CREDIT' || manualType === 'PAYMENT' ? <span aria-hidden="true">*</span> : <span className="font-normal text-muted">(optional)</span>}</label>
-                        <select id="manual-customer" value={manualCustomerId} onChange={event => { setManualCustomerId(event.target.value); setManualError(''); }} disabled={customerState.status !== 'success' || customers.length === 0} className="min-h-10 w-full min-w-0 rounded-sm border border-forest/60 bg-white px-3 text-sm text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest disabled:opacity-60">
+                        <select id="manual-customer" value={manualCustomerId} onChange={event => { setManualCustomerId(event.target.value); setManualError(''); }} disabled={customerState.status !== 'success' || customers.length === 0} className="form-control min-w-0 disabled:opacity-60">
                           <option value="">{customerState.status === 'loading' ? 'Loading customers…' : customers.length ? 'Select a customer' : 'No customers available'}</option>
                           {customers.map(customer => <option key={customer.id} value={customer.id}>{customer.name} · {customer.id}</option>)}
                         </select>
                       </div>
                       <div className="min-w-0 space-y-0.5">
                         <label htmlFor="manual-amount" className="text-sm font-medium text-forest">Amount (₹)</label>
-                        <input id="manual-amount" type="text" inputMode="decimal" autoComplete="off" value={manualAmount} onChange={event => { setManualAmount(event.target.value); setManualError(''); }} aria-describedby="manual-amount-guidance" className="min-h-10 w-full min-w-0 rounded-sm border border-forest/60 bg-white px-3 text-sm text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest" />
+                        <input id="manual-amount" type="text" inputMode="decimal" autoComplete="off" value={manualAmount} onChange={event => { setManualAmount(event.target.value); setManualError(''); }} aria-describedby="manual-amount-guidance" className="form-control min-w-0" />
                         <p id="manual-amount-guidance" className="text-xs text-muted">Positive amount; up to two decimal places. No rounding is applied in this review.</p>
                       </div>
                       <div className="min-w-0 space-y-0.5 sm:col-span-2">
                         <label htmlFor="manual-description" className="text-sm font-medium text-forest">Description <span className="font-normal text-muted">(optional)</span></label>
-                        <textarea id="manual-description" rows={1} value={manualDescription} onChange={event => setManualDescription(event.target.value)} className="w-full min-w-0 resize-y rounded-sm border border-forest/60 bg-white px-3 py-1.5 text-sm text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest" />
+                        <textarea id="manual-description" rows={1} value={manualDescription} onChange={event => setManualDescription(event.target.value)} className="form-control min-w-0" />
                       </div>
                       </div>
                       {manualError && <p role="alert" className="text-sm text-forest-dark">{manualError}</p>}

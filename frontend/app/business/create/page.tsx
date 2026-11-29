@@ -202,7 +202,7 @@ export default function BusinessCreatePage() {
                   value={businessName}
                   onChange={(event) => setBusinessName(event.target.value)}
                   disabled={creating}
-                  className={`min-h-11 w-full rounded-md border bg-white px-3 text-base text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest disabled:opacity-70 transition-colors ${invalidName ? 'border-forest/60' : 'border-forest/20'}`}
+                  className={`form-control disabled:opacity-70 ${invalidName ? 'border-forest/60' : ''}`}
                   aria-invalid={invalidName || undefined}
                   aria-describedby="business-name-help"
                 />

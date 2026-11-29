@@ -5,7 +5,7 @@ export function TransactionRowStatus({ status }: { status: TransactionStatus }) 
 
   return (
     <span
-      className="mt-1 inline-flex rounded-full border border-forest/10 bg-beige-light px-2 py-1 text-xs font-medium text-muted"
+      className="ui-badge ui-badge--neutral mt-1 border border-forest/10"
     >
       <span aria-hidden="true">Voided · excluded from balance</span>
       <span className="sr-only">Voided transaction; excluded from the outstanding balance</span>
@@ -16,7 +16,7 @@ export function TransactionRowStatus({ status }: { status: TransactionStatus }) 
 export function TransactionDetailStatus({ status }: { status: TransactionStatus }) {
   return status === 'VOIDED' ? (
     <span
-      className="inline-flex rounded-full border border-forest/10 bg-beige-light px-2 py-1 text-xs font-medium text-muted"
+      className="ui-badge ui-badge--neutral border border-forest/10"
     >
       <span aria-hidden="true">Voided · excluded from balance</span>
       <span className="sr-only">Voided transaction; excluded from the outstanding balance</span>

@@ -36,12 +36,9 @@ function InputWithIcon({
       <input
         {...props}
         className={`
-          min-h-11 w-full rounded-md border bg-white px-10 pl-10 py-2 text-base text-forest
-          placeholder:text-muted
-          focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest
-          transition-colors duration-150
-          ${props['aria-invalid'] ? 'border-forest/60' : 'border-forest/20'}
-          ${props.disabled ? 'opacity-50 cursor-not-allowed' : ''}
+          form-control pl-10 pr-11
+          ${props['aria-invalid'] ? 'border-forest/60' : ''}
+          ${props.disabled ? 'opacity-60' : ''}
         `}
       />
     </div>

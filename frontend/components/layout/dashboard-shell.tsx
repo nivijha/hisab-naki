@@ -9,16 +9,22 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
-    <div className="min-h-screen bg-beige text-forest">
+    <div className="app-shell min-h-screen">
       <DashboardSidebar
         collapsed={collapsed}
         mobileOpen={mobileOpen}
         onCollapsedChange={setCollapsed}
         onMobileOpenChange={setMobileOpen}
       />
-      <div className={collapsed ? 'md:pl-[5.5rem]' : 'md:pl-[17rem]'}>
-        <main className="min-h-screen pt-16 md:pt-0">
-          <div className="mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-6 sm:py-8">
+      <div
+        className={
+          collapsed
+            ? 'pt-16 transition-[padding] duration-200 ease-out md:pl-[5.5rem] md:pt-0'
+            : 'pt-16 transition-[padding] duration-200 ease-out md:pl-[17rem] md:pt-0'
+        }
+      >
+        <main className="app-main min-h-screen">
+          <div className="app-container">
             <DashboardAccessBoundary>{children}</DashboardAccessBoundary>
           </div>
         </main>

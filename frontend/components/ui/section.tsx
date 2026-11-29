@@ -6,7 +6,7 @@ export const Container = React.forwardRef<HTMLDivElement, ContainerProps>(({ cla
   <div
     ref={ref}
     className={[
-      'mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8',
+      'mx-auto w-full max-w-[1200px] px-4 sm:px-6 lg:px-8',
       className,
     ]
       .filter(Boolean)
@@ -54,7 +54,7 @@ Section.displayName = 'Section';
 interface SectionHeaderProps extends React.HTMLAttributes<HTMLDivElement> {}
 
 export const SectionHeader = React.forwardRef<HTMLDivElement, SectionHeaderProps>(({ className, children, ...props }, ref) => (
-  <div ref={ref} className={['max-w-3xl mb-10 lg:mb-12', className].filter(Boolean).join(' ')} {...props}>
+  <div ref={ref} className={['mb-10 max-w-3xl lg:mb-12', className].filter(Boolean).join(' ')} {...props}>
     {children}
   </div>
 ));
@@ -64,7 +64,7 @@ SectionHeader.displayName = 'SectionHeader';
 interface SectionTitleProps extends React.HTMLAttributes<HTMLHeadingElement> {}
 
 export const SectionTitle = React.forwardRef<HTMLHeadingElement, SectionTitleProps>(({ className, ...props }, ref) => (
-  <h2 ref={ref} className={['font-serif text-3xl font-semibold leading-tight tracking-tight text-forest sm:text-4xl text-balance', className].filter(Boolean).join(' ')} {...props} />
+  <h2 ref={ref} className={['text-3xl font-semibold leading-tight tracking-tight text-forest sm:text-4xl text-balance', className].filter(Boolean).join(' ')} {...props} />
 ));
 
 SectionTitle.displayName = 'SectionTitle';
@@ -83,9 +83,9 @@ interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
 
 export const Badge = React.forwardRef<HTMLSpanElement, BadgeProps>(({ className, variant = 'default', ...props }, ref) => {
   const variants: Record<string, string> = {
-    default: 'bg-purple text-forest px-2.5 py-0.5 rounded-full text-xs font-semibold',
-    secondary: 'bg-beige text-forest px-2.5 py-0.5 rounded-full text-xs font-semibold border border-beige-dark',
-    outline: 'border border-forest bg-beige text-forest px-2.5 py-0.5 rounded-sm text-xs font-semibold',
+    default: 'ui-badge ui-badge--accent',
+    secondary: 'ui-badge ui-badge--neutral',
+    outline: 'ui-badge border border-forest/20 bg-white',
   };
   return (
     <span ref={ref} className={[variants[variant], className].filter(Boolean).join(' ')} {...props} />

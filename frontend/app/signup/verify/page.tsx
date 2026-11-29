@@ -158,11 +158,11 @@ export default function SignupVerificationPage() {
           <form className="mt-6 space-y-5" aria-labelledby="verify-heading" onSubmit={verify} noValidate>
             <div>
               <label htmlFor="verify-phone" className="mb-1.5 block text-sm font-medium">Phone number</label>
-              <input id="verify-phone" name="tel" type="tel" inputMode="tel" autoComplete="tel" required value={phone} onChange={event => setPhone(event.target.value)} aria-invalid={invalidField === 'verify-phone' || undefined} aria-describedby={invalidField === 'verify-phone' ? 'verification-error' : undefined} className="min-h-11 w-full rounded-md border border-forest/60 bg-white px-3 text-base text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest" />
+              <input id="verify-phone" name="tel" type="tel" inputMode="tel" autoComplete="tel" required value={phone} onChange={event => setPhone(event.target.value)} aria-invalid={invalidField === 'verify-phone' || undefined} aria-describedby={invalidField === 'verify-phone' ? 'verification-error' : undefined} className="form-control" />
             </div>
             <div>
               <label htmlFor="verify-code" className="mb-1.5 block text-sm font-medium">6-digit verification code</label>
-              <input id="verify-code" name="one-time-code" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={code} onChange={event => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))} aria-invalid={invalidField === 'verify-code' || undefined} aria-describedby={invalidField === 'verify-code' ? 'verification-error' : undefined} className="min-h-11 w-full rounded-md border border-forest/60 bg-white px-3 text-base tracking-[0.2em] text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest" />
+              <input id="verify-code" name="one-time-code" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={code} onChange={event => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))} aria-invalid={invalidField === 'verify-code' || undefined} aria-describedby={invalidField === 'verify-code' ? 'verification-error' : undefined} className="form-control tracking-[0.2em]" />
             </div>
 
             {isError && feedback && <p id="verification-error" role={invalidField ? undefined : 'alert'} className="rounded-md border border-forest/15 bg-beige p-3 text-sm leading-5 text-forest">{feedback}</p>}

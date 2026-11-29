@@ -1,11 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
-import { ArrowLeft, Filter, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { Filter, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
+import { PageHeader } from '@/components/layout/page-header';
 import { DashboardAccessBoundary } from '@/components/auth/dashboard-access-boundary';
 import { useAuth } from '@/components/auth/auth-provider';
 import { apiClient, ApiError } from '@/lib/api-client';
@@ -110,15 +110,15 @@ function formatDate(value: string) {
 function TransactionTypeBadge({ type, status }: { type: Transaction['type']; status: Transaction['status'] }) {
   if (status === 'VOIDED') {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-beige-light px-2.5 py-0.5 text-xs font-medium text-muted">
+      <span className="ui-badge ui-badge--neutral">
         Voided {type === 'PAYMENT' ? 'repayment' : type.toLowerCase()}
       </span>
     );
   }
-  const variant = type === 'PAYMENT' ? 'bg-purple/10 text-purple' : type === 'CREDIT' ? 'bg-beige text-forest' : type === 'SALE' ? 'bg-green-50 text-green-700' : 'bg-amber-50 text-amber-700';
+  const variant = type === 'PAYMENT' ? 'ui-badge--accent' : type === 'CREDIT' ? 'ui-badge--success' : type === 'SALE' ? 'ui-badge--success' : 'ui-badge--warning';
   const label = type === 'PAYMENT' ? 'Repayment' : type === 'CREDIT' ? 'Credit' : type === 'SALE' ? 'Sale' : 'Expense';
   return (
-    <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${variant}`}>
+    <span className={`ui-badge ${variant}`}>
       {label}
     </span>
   );
@@ -282,12 +282,12 @@ function FilterSection({
         <div id="transaction-filters" className="min-w-0 rounded-[12px] border border-forest/10 bg-beige-light p-4 sm:p-5" role="group" aria-label="Transaction filters">
           <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div className="min-w-0 space-y-1.5">
-              <label htmlFor="history-type" className="text-xs font-medium text-forest">Transaction type</label>
+              <label htmlFor="history-type" className="field-label">Transaction type</label>
               <select
                 id="history-type"
                 value={filters.type}
                 onChange={e => handleFilterChange({ type: e.target.value })}
-                className="min-h-11 w-full min-w-0 rounded-[8px] border border-forest/60 bg-white px-3 text-base text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+                className="form-control min-w-0"
               >
                 <option value="">All types</option>
                 <option value="CREDIT">Credit</option>
@@ -297,7 +297,7 @@ function FilterSection({
               </select>
             </div>
             <div className="min-w-0 space-y-1.5">
-              <label htmlFor="history-customer" className="text-xs font-medium text-forest">Customer</label>
+              <label htmlFor="history-customer" className="field-label">Customer</label>
               <select
                 id="history-customer"
                 value={filters.customerId}
@@ -309,25 +309,25 @@ function FilterSection({
               </select>
             </div>
             <div className="min-w-0 space-y-1.5">
-              <label htmlFor="history-from" className="text-xs font-medium text-forest">From date</label>
+              <label htmlFor="history-from" className="field-label">From date</label>
               <input
                 id="history-from"
                 type="date"
                 max={filters.to || undefined}
                 value={filters.from}
                 onChange={e => handleFilterChange({ from: e.target.value })}
-                className="min-h-11 w-full min-w-0 rounded-[8px] border border-forest/60 bg-white px-3 text-base text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+                className="form-control min-w-0"
               />
             </div>
             <div className="min-w-0 space-y-1.5">
-              <label htmlFor="history-to" className="text-xs font-medium text-forest">To date</label>
+              <label htmlFor="history-to" className="field-label">To date</label>
               <input
                 id="history-to"
                 type="date"
                 min={filters.from || undefined}
                 value={filters.to}
                 onChange={e => handleFilterChange({ to: e.target.value })}
-                className="min-h-11 w-full min-w-0 rounded-[8px] border border-forest/60 bg-white px-3 text-base text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+                className="form-control min-w-0"
               />
             </div>
           </div>
@@ -458,31 +458,23 @@ function TransactionHistoryPage() {
 
   return (
     <DashboardAccessBoundary>
-      <div className="mx-auto w-full max-w-[1200px] min-w-0 space-y-6 px-4 py-6 sm:space-y-8 sm:px-6 sm:py-8">
-        <header className="flex min-w-0 flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex min-w-0 flex-col items-start gap-2">
-            <Link
-              href="/dashboard"
-              className="inline-flex min-h-11 max-w-full shrink-0 items-center gap-2 text-sm font-medium text-forest underline underline-offset-4 hover:text-forest-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
-              aria-label="Back to dashboard"
-            >
-              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              Back to dashboard
-            </Link>
-            <div className="flex min-w-0 flex-col items-start gap-1">
-              <h1 className="min-w-0 break-words text-[clamp(1.5rem,4vw,2rem)] font-bold leading-tight tracking-tight text-forest">Transaction history</h1>
-              <p className="text-sm leading-6 text-muted">Review and manage all your business transactions.</p>
-            </div>
-          </div>
-          {history && history.total !== undefined && (
-            <div className="flex min-h-10 items-center gap-2 rounded-full bg-forest/5 px-3 text-sm font-medium text-forest sm:ml-auto">
-              <span className="text-base font-bold">{history.total}</span>
-              <span className="text-muted">transactions</span>
-            </div>
-          )}
-        </header>
+      <div className="min-w-0 space-y-6 sm:space-y-8">
+        <PageHeader
+          title="Transaction history"
+          description="Review and manage all your business transactions."
+          backHref="/dashboard"
+          backLabel="Back to dashboard"
+          actions={
+            history && history.total !== undefined ? (
+              <span className="ui-badge ui-badge--neutral min-h-10 px-3 text-sm">
+                <strong className="font-bold">{history.total}</strong>
+                <span className="text-muted">transactions</span>
+              </span>
+            ) : undefined
+          }
+        />
 
-        <ScrollReveal className="min-w-0 rounded-[14px] border border-forest/10 bg-white shadow-card">
+        <ScrollReveal className="surface-card">
           <div className="px-4 py-4 sm:px-5 sm:py-4 border-b border-forest/10">
             <FilterSection
               showFilters={showFilters}

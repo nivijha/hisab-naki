@@ -229,7 +229,7 @@ export default function BusinessSelectionPage() {
                   <form className="mt-4 space-y-4" aria-labelledby="first-shop-heading" onSubmit={createBusiness} noValidate>
                     <div>
                       <label htmlFor="first-business-name" className="mb-1.5 block text-sm font-medium">Shop name</label>
-                      <input id="first-business-name" name="businessName" autoComplete="organization" required maxLength={120} value={businessName} onChange={event => setBusinessName(event.target.value)} disabled={Boolean(pendingOperation) || creatingBusiness} className="min-h-11 w-full rounded-md border border-forest/60 bg-white px-3 text-base text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest disabled:opacity-70" aria-invalid={invalidBusinessName || undefined} aria-describedby={invalidBusinessName ? 'business-name-help business-setup-feedback' : 'business-name-help'} />
+                      <input id="first-business-name" name="businessName" autoComplete="organization" required maxLength={120} value={businessName} onChange={event => setBusinessName(event.target.value)} disabled={Boolean(pendingOperation) || creatingBusiness} className="form-control disabled:opacity-70" aria-invalid={invalidBusinessName || undefined} aria-describedby={invalidBusinessName ? 'business-name-help business-setup-feedback' : 'business-name-help'} />
                       <p id="business-name-help" className="mt-1 text-xs leading-5 text-muted">Use 2 to 120 characters.</p>
                     </div>
                     <Button type="submit" className="w-full sm:w-auto" disabled={creatingBusiness} aria-busy={creatingBusiness}>

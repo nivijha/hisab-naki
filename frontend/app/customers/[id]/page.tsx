@@ -3,10 +3,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { ArrowLeft, ArrowRight, Users, CreditCard, TrendingUp, List, Filter } from 'lucide-react';
+import { ArrowRight, Users, CreditCard, TrendingUp, List, Filter } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
+import { PageHeader } from '@/components/layout/page-header';
 import { useAuth } from '@/components/auth/auth-provider';
 import { apiClient, ApiError } from '@/lib/api-client';
 import { formatInrAmount, readInrAmount } from '@/lib/inr';
@@ -149,8 +150,8 @@ function TransactionRows({ transactions, customerLedger = false }: {
             <p className={`text-xs font-bold [overflow-wrap:anywhere] sm:text-sm ${transaction.status === 'VOIDED' ? 'text-muted line-through decoration-muted' : 'text-forest'}`}>
               {formatInrAmount(transaction.amount)}
             </p>
-            <p className={`mt-0.5 inline-block max-w-full rounded-full px-2 text-xs font-medium ${
-              transaction.status === 'VOIDED' ? 'bg-beige-light text-muted' : transaction.type === 'PAYMENT' ? 'bg-purple/10 text-forest' : transaction.type === 'CREDIT' ? 'bg-beige text-forest' : 'text-muted'
+            <p className={`ui-badge mt-0.5 max-w-full ${
+              transaction.status === 'VOIDED' ? 'ui-badge--neutral' : transaction.type === 'PAYMENT' ? 'ui-badge--accent' : transaction.type === 'CREDIT' ? 'ui-badge--success' : 'ui-badge--neutral'
             }`}>
               {transaction.status === 'VOIDED' ? `Voided ${transaction.type === 'PAYMENT' ? 'repayment' : transaction.type.toLowerCase()}` : transaction.type === 'PAYMENT' ? 'Repayment' : transaction.type === 'CREDIT' ? 'Credit' : transaction.type}
             </p>
@@ -212,18 +213,13 @@ export default function CustomerDetailPage() {
   }), [customerId]);
 
   return (
-    <div className="min-w-0 space-y-5 sm:space-y-7">
-        <div className="flex min-w-0 flex-col items-start gap-1.5 sm:flex-row sm:items-center sm:gap-4">
-          <Link
-            href={backHref}
-            className="inline-flex min-h-11 max-w-full shrink-0 items-center gap-2 text-sm font-medium text-forest underline underline-offset-4 hover:text-forest-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
-            aria-label="Back to customers"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            Back to customers
-          </Link>
-          <h1 className="min-w-0 break-words text-[clamp(1.5rem,4vw,2rem)] font-bold leading-tight tracking-tight text-forest">{ledger?.name || 'Customer'}</h1>
-        </div>
+    <div className="min-w-0 space-y-6 sm:space-y-8">
+        <PageHeader
+          title={ledger?.name || 'Customer'}
+          description="Customer ledger and transaction history."
+          backHref={backHref}
+          backLabel="Back to customers"
+        />
 
         <ScrollReveal className="grid min-w-0 grid-cols-1 gap-3 min-[375px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-5">
           <Card>
@@ -266,7 +262,7 @@ export default function CustomerDetailPage() {
           </Card>
         </ScrollReveal>
 
-        <ScrollReveal delay={0.05} className="rounded-xl border border-forest/10 bg-white p-4 sm:p-5 shadow-soft">
+        <ScrollReveal delay={0.05} className="surface-card p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <div className="h-10 w-10 rounded-lg bg-purple/10 flex items-center justify-center">
@@ -287,7 +283,7 @@ export default function CustomerDetailPage() {
           </div>
         </ScrollReveal>
 
-        <ScrollReveal delay={0.1} className="rounded-lg border border-forest/10 bg-white p-5 shadow-soft">
+        <ScrollReveal delay={0.1} className="surface-card p-5">
           <CardHeader className="px-0 pt-0">
             <div className="flex flex-wrap items-center justify-between gap-x-3">
               <CardTitle tabIndex={-1} className="text-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest">Transaction history</CardTitle>
