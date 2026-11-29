@@ -163,7 +163,7 @@ export class PrismaTransactionRepository implements TransactionRepository {
     return this.client.transaction.findMany({
       where: { businessId, status: 'ACTIVE' },
       include: { customer: true },
-      orderBy: { createdAt: 'desc' },
+      orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
     });
   }
 
@@ -198,14 +198,14 @@ export class PrismaTransactionRepository implements TransactionRepository {
       const createdAt: Prisma.DateTimeFilter = {};
       if (query.from) createdAt.gte = query.from;
       if (query.to) createdAt.lte = query.to;
-      where.createdAt = createdAt;
+      where.occurredAt = createdAt;
     }
 
     const [transactions, total] = await Promise.all([
       this.client.transaction.findMany({
         where,
         include: { customer: true },
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
         skip: (query.page - 1) * query.limit,
         take: query.limit,
       }),
