@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Filter, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { Filter, ChevronLeft, ChevronRight, X, ReceiptText } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
@@ -9,7 +9,7 @@ import { PageHeader } from '@/components/layout/page-header';
 import { DashboardAccessBoundary } from '@/components/auth/dashboard-access-boundary';
 import { useAuth } from '@/components/auth/auth-provider';
 import { apiClient, ApiError } from '@/lib/api-client';
-import { formatInrAmount, readInrAmount } from '@/lib/inr';
+import { formatInrAmount } from '@/lib/inr';
 import { type NormalizedTransaction } from '@/lib/transaction-contract';
 import {
   buildTransactionHistoryPath,
@@ -107,16 +107,27 @@ function formatDate(value: string) {
   });
 }
 
+const TRANSACTION_TYPE_LABELS: Record<string, string> = {
+  CREDIT: 'Given on Credit',
+  PAYMENT: 'Payment Received',
+  SALE: 'Sale',
+  EXPENSE: 'Expense',
+};
+
+function transactionTypeLabel(type: string) {
+  return TRANSACTION_TYPE_LABELS[type] ?? type.replace(/_/g, ' ');
+}
+
 function TransactionTypeBadge({ type, status }: { type: Transaction['type']; status: Transaction['status'] }) {
+  const label = transactionTypeLabel(type);
   if (status === 'VOIDED') {
     return (
       <span className="ui-badge ui-badge--neutral">
-        Voided {type === 'PAYMENT' ? 'repayment' : type.toLowerCase()}
+        Voided · {label}
       </span>
     );
   }
   const variant = type === 'PAYMENT' ? 'ui-badge--accent' : type === 'CREDIT' ? 'ui-badge--success' : type === 'SALE' ? 'ui-badge--success' : 'ui-badge--warning';
-  const label = type === 'PAYMENT' ? 'Repayment' : type === 'CREDIT' ? 'Credit' : type === 'SALE' ? 'Sale' : 'Expense';
   return (
     <span className={`ui-badge ${variant}`}>
       {label}
@@ -129,41 +140,36 @@ function TransactionRow({ transaction }: { transaction: Transaction }) {
   const amountColor = isVoided ? 'text-muted line-through decoration-muted' : 'text-forest';
 
   return (
-    <li
-      key={transaction.id}
-      className="group flex min-w-0 flex-col items-stretch gap-3 rounded-[12px] border border-forest/5 bg-white p-4 shadow-sm transition-shadow hover:shadow-md sm:flex-row sm:items-center"
-      style={{ cursor: 'default' }}
-    >
-      <div className="min-w-0 flex-1 break-words">
-        <p className="text-sm font-semibold leading-5 text-forest">{transaction.customer?.name || 'General'}</p>
-        <p className="mt-1 text-xs leading-5 text-muted [overflow-wrap:anywhere]">
-          {transaction.description || 'Transaction'} • {formatDate(transaction.createdAt)}
-        </p>
+    <li className="flex min-w-0 flex-col gap-3 rounded-[12px] border border-forest/10 bg-white p-3.5 shadow-sm transition-colors hover:border-forest/20 sm:flex-row sm:items-center sm:gap-4">
+      <div className="flex min-w-0 flex-1 items-start gap-3">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-beige-light text-forest" aria-hidden="true">
+          <ReceiptText className="h-4 w-4" />
+        </div>
+        <div className="min-w-0 break-words">
+          <p className="text-sm font-semibold leading-5 text-forest">{transaction.customer?.name || 'General'}</p>
+          <p className="mt-0.5 text-xs leading-5 text-muted [overflow-wrap:anywhere]">{transaction.description || 'No description'}</p>
+          <p className="mt-0.5 text-xs leading-5 text-muted">{formatDate(transaction.createdAt)}</p>
+        </div>
       </div>
-      <div className="flex min-w-0 max-w-full flex-col items-stretch justify-between gap-2 sm:max-w-[45%] sm:shrink-0 sm:flex-row sm:items-end sm:text-right">
-        <div className="flex items-center justify-between gap-3">
-          <p className={`text-base font-bold [overflow-wrap:anywhere] sm:text-lg ${amountColor}`}>
-            {formatInrAmount(transaction.amount)}
-          </p>
-          <TransactionTypeBadge type={transaction.type} status={transaction.status} />
-        </div>
-        <div className="flex items-center justify-end gap-2 text-xs text-muted">
-          <span>ID: {transaction.id.slice(0, 8)}…</span>
-        </div>
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 sm:min-w-[190px] sm:flex-col sm:items-end sm:justify-center">
+        <p className={`text-base font-bold leading-6 [overflow-wrap:anywhere] sm:text-lg ${amountColor}`}>
+          {formatInrAmount(transaction.amount)}
+        </p>
+        <TransactionTypeBadge type={transaction.type} status={transaction.status} />
       </div>
     </li>
   );
 }
 
-function PanelError({ panel, retry, message, retained }: { panel: string; retry: () => void; message?: string; retained?: boolean }) {
+function PanelError({ panel, retry, message, retained, compact = false }: { panel: string; retry: () => void; message?: string; retained?: boolean; compact?: boolean }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-3 text-center text-sm py-10">
+    <div className={`flex flex-col items-center justify-center gap-3 text-center text-sm ${compact ? 'py-6' : 'py-10'}`}>
       <div className="flex h-10 w-10 items-center justify-center rounded-full bg-forest/10 text-forest">
         <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
         </svg>
       </div>
-      <p role="status" className="text-forest">
+      <p role="alert" className="text-forest">
         Couldn&apos;t load {panel}.{message && ` ${message}`}{retained && ' Showing last loaded information.'}
       </p>
       <Button type="button" variant="outline" size="sm" onClick={retry} className="min-h-10">
@@ -203,17 +209,18 @@ function LoadingState() {
   return (
     <ul className="space-y-3" role="list" aria-label="Loading transactions">
       {Array.from({ length: 5 }).map((_, i) => (
-        <li key={i} className="flex min-w-0 flex-col items-stretch gap-3 rounded-[12px] border border-forest/5 bg-white p-4 sm:flex-row sm:items-center">
-          <div className="min-w-0 flex-1 space-y-2">
-            <div className="h-4 w-full max-w-xs animate-pulse rounded bg-forest/5" />
-            <div className="h-3 w-full max-w-md animate-pulse rounded bg-forest/5" />
-          </div>
-          <div className="flex min-w-0 max-w-full flex-col items-stretch justify-between gap-2 sm:max-w-[45%] sm:shrink-0 sm:flex-row sm:items-end sm:text-right">
-            <div className="flex items-center justify-between gap-3">
-              <div className="h-6 w-full max-w-xs animate-pulse rounded bg-forest/5" />
-              <div className="h-5 w-full max-w-xs animate-pulse rounded bg-forest/5" />
+        <li key={i} className="flex min-w-0 flex-col gap-3 rounded-[12px] border border-forest/10 bg-white p-3.5 sm:flex-row sm:items-center sm:gap-4">
+          <div className="flex min-w-0 flex-1 items-start gap-3">
+            <div className="h-9 w-9 shrink-0 animate-pulse rounded-full bg-forest/5" />
+            <div className="min-w-0 flex-1 space-y-2">
+              <div className="h-4 w-full max-w-xs animate-pulse rounded bg-forest/5" />
+              <div className="h-3 w-full max-w-md animate-pulse rounded bg-forest/5" />
+              <div className="h-3 w-full max-w-sm animate-pulse rounded bg-forest/5" />
             </div>
-            <div className="h-3 w-full max-w-xs animate-pulse rounded bg-forest/5 self-end" />
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 sm:min-w-[190px] sm:flex-col sm:items-end sm:justify-center">
+            <div className="h-6 w-full max-w-[120px] animate-pulse rounded bg-forest/5" />
+            <div className="h-5 w-full max-w-[140px] animate-pulse rounded bg-forest/5" />
           </div>
         </li>
       ))}
@@ -248,12 +255,12 @@ function FilterSection({
     <div className="space-y-4">
       <div className="flex min-w-0 flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div className="flex min-w-0 items-center gap-2">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] bg-purple/10">
-            <Filter className="h-5 w-5 text-purple" aria-hidden="true" />
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] bg-forest/10">
+            <Filter className="h-5 w-5 text-forest" aria-hidden="true" />
           </div>
           <div>
-            <h2 className="text-base font-semibold text-forest">Filters</h2>
-            <p className="text-xs text-muted">Narrow down your transaction history</p>
+            <h2 className="text-base font-semibold text-forest">Find transactions</h2>
+            <p className="text-xs text-muted">Filter by type, customer, or date</p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -290,10 +297,10 @@ function FilterSection({
                 className="form-control min-w-0"
               >
                 <option value="">All types</option>
-                <option value="CREDIT">Credit</option>
-                <option value="PAYMENT">Payment</option>
-                <option value="SALE">Sale</option>
-                <option value="EXPENSE">Expense</option>
+                <option value="CREDIT">{transactionTypeLabel('CREDIT')}</option>
+                <option value="PAYMENT">{transactionTypeLabel('PAYMENT')}</option>
+                <option value="SALE">{transactionTypeLabel('SALE')}</option>
+                <option value="EXPENSE">{transactionTypeLabel('EXPENSE')}</option>
               </select>
             </div>
             <div className="min-w-0 space-y-1.5">
@@ -302,7 +309,7 @@ function FilterSection({
                 id="history-customer"
                 value={filters.customerId}
                 onChange={e => handleFilterChange({ customerId: e.target.value })}
-                className="min-h-11 w-full min-w-0 max-w-full rounded-[8px] border border-forest/60 bg-white px-3 text-base text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+                className="form-control min-w-0"
               >
                 <option value="">All customers</option>
                 {customers.map(customer => <option key={customer.id} value={customer.id}>{customer.name}</option>)}
@@ -395,7 +402,7 @@ function Pagination({
 function TransactionHistoryPage() {
   const { selectedBusiness } = useAuth();
   const [filters, setFilters] = useState<TransactionHistoryFilterState>({ page: 1, type: '', customerId: '', from: '', to: '' });
-  const [showFilters, setShowFilters] = useState(false);
+  const [showFilters, setShowFilters] = useState(true);
   const [customers, setCustomers] = useState<CustomerOption[]>([]);
   const [customerLoadError, setCustomerLoadError] = useState<string | undefined>();
   const [customerRetryCount, setCustomerRetryCount] = useState(0);
@@ -460,15 +467,15 @@ function TransactionHistoryPage() {
     <DashboardAccessBoundary>
       <div className="min-w-0 space-y-6 sm:space-y-8">
         <PageHeader
-          title="Transaction history"
-          description="Review and manage all your business transactions."
+          title="Transactions"
+          description="Review credits, payments, sales, and expenses recorded for this business."
           backHref="/dashboard"
           backLabel="Back to dashboard"
           actions={
             history && history.total !== undefined ? (
-              <span className="ui-badge ui-badge--neutral min-h-10 px-3 text-sm">
+              <span className="ui-badge ui-badge--neutral min-h-10 gap-1.5 px-3 text-sm">
                 <strong className="font-bold">{history.total}</strong>
-                <span className="text-muted">transactions</span>
+                <span className="text-muted">{history.total === 1 ? 'transaction' : 'transactions'}</span>
               </span>
             ) : undefined
           }
@@ -498,11 +505,27 @@ function TransactionHistoryPage() {
               <PanelError panel="transaction history" retry={load} message={state.message} />
             )}
 
+            {state.status === 'loading' && history && (
+              <p role="status" className="mb-4 rounded-lg border border-forest/10 bg-beige-light px-3 py-2 text-sm text-muted">
+                Refreshing transactions. Showing last loaded information.
+              </p>
+            )}
+
+            {state.status === 'error' && history && (
+              <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50">
+                <PanelError panel="transaction history" retry={load} message={state.message} retained compact />
+              </div>
+            )}
+
             {history && (
               <>
                 <div className="mb-4 flex min-w-0 flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
                   <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
-                    <span>Showing <span className="font-medium text-forest">{history.transactions.length}</span> of <span className="font-medium text-forest">{history.total ?? 'unknown'}</span> transactions</span>
+                    <span>
+                      Showing <span className="font-medium text-forest">{history.transactions.length}</span>
+                      {history.total !== null ? <> of <span className="font-medium text-forest">{history.total}</span></> : null}{' '}
+                      {history.total === 1 ? 'transaction' : 'transactions'}
+                    </span>
                     {history.totalPages && history.totalPages > 1 && (
                       <span className="px-2 rounded-full bg-forest/10 text-forest">Page {filters.page} of {history.totalPages}</span>
                     )}

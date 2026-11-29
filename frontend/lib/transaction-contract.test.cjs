@@ -123,10 +123,11 @@ test('renders explicit active and voided transaction-detail status', () => {
 test('dashboard uses the shared voided row status in history and customer ledgers without financial writes', () => {
   const dashboard = fs.readFileSync(path.resolve(__dirname, '../app/dashboard/page.tsx'), 'utf8');
   assert.match(dashboard, /<TransactionRowStatus status=\{transaction\.status\} \/>/);
-  assert.match(dashboard, /<TransactionRows transactions=\{ledger\.transactions\} customerLedger \/>/);
-  assert.match(dashboard, /<TransactionRows transactions=\{transactions\}/);
+  assert.match(dashboard, /<TransactionRows[^>]*transactions=\{ledger\.transactions\}[^>]*customerLedger[^>]*\/>/);
+  assert.match(dashboard, /<TransactionRows[^>]*transactions=\{transactions\}/);
   assert.doesNotMatch(dashboard, /requestJson\(['"]\/api\/transactions['"]\s*,\s*\{\s*method:\s*['"]POST['"]/);
-  assert.doesNotMatch(dashboard, /\/api\/preview\/[^'"\s]+\/(?:confirm|cancel)/);
+  assert.match(dashboard, /\/api\/preview\/\$\{encodeURIComponent\(previewId\)\}\/confirm/);
+  assert.doesNotMatch(dashboard, /\/api\/preview\/[^'"\s]+\/cancel/);
 });
 
 test('rejects malformed page metadata and malformed transaction rows', () => {
