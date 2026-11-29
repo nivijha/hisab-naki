@@ -152,12 +152,7 @@
   }
 
   .mic-motion {
-    isolation: isolate;
-    position: relative;
-    z-index: 1;
-  }
-
-  .mic-motion svg {
+    flex: none;
     transition: color 200ms ease-out;
   }
 
@@ -168,18 +163,17 @@
     margin: 0;
     border-radius: 50%;
     background: transparent;
-    border: none;
+    border: 1px solid rgba(167, 139, 206, 0.3);
     padding: 0;
     cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: center;
-    transition: background-color 200ms ease-out;
+    transition: background-color 200ms ease-out, border-color 200ms ease-out;
     z-index: 10;
   }
 
   .voice-mic-button svg {
-    flex: none;
     color: var(--purple);
     fill: none;
     stroke: currentColor;
@@ -207,6 +201,7 @@
 
   .voice-mic-button:hover:not(:disabled) {
     background-color: rgba(167, 139, 206, 0.1);
+    border-color: var(--purple);
   }
 
   .voice-mic-button:active:not(:disabled) {
@@ -272,70 +267,6 @@
 
   .recording-indicator.is-live {
     background: var(--purple);
-  }
-
-  .voice-ring {
-    position: absolute;
-    inset: 0;
-    border-radius: 50%;
-    background: transparent;
-    box-shadow: 0 0 0 4px rgba(167, 139, 206, 0.1);
-    transition: all 300ms ease-out;
-    flex-shrink: 0;
-    pointer-events: none;
-    z-index: 0;
-  }
-
-  .voice-ring:not(.is-listening):not(.is-processing):not(.has-preview):not(.has-error):not(.is-starting) {
-    background: transparent;
-    box-shadow: 0 0 0 4px rgba(167, 139, 206, 0.1);
-  }
-
-  .voice-ring-inner {
-    position: absolute;
-    inset: 4px;
-    border-radius: 50%;
-    background: transparent;
-    box-shadow: inset 0 2px 8px rgba(167, 139, 206, 0.1);
-    pointer-events: none;
-  }
-
-  .voice-ring.is-listening {
-    background: linear-gradient(135deg, var(--purple) 0%, #c4a8e0 100%);
-    animation: voice-ring-pulse 1.5s ease-out infinite;
-    box-shadow:
-      0 0 0 4px rgba(167, 139, 206, 0.2),
-      0 12px 32px rgba(167, 139, 206, 0.35),
-      inset 0 2px 4px rgba(255, 255, 255, 0.3);
-  }
-
-  .voice-ring.is-processing {
-    background: linear-gradient(135deg, var(--forest) 0%, #2d5a4d 100%);
-    box-shadow:
-      0 0 0 4px rgba(24, 61, 50, 0.15),
-      0 8px 24px rgba(24, 61, 50, 0.25),
-      inset 0 2px 4px rgba(255, 255, 255, 0.2);
-  }
-
-  .voice-ring.has-preview {
-    background: linear-gradient(135deg, var(--purple) 0%, #c4a8e0 100%);
-    box-shadow:
-      0 0 0 4px rgba(167, 139, 206, 0.2),
-      0 8px 24px rgba(167, 139, 206, 0.25),
-      inset 0 2px 4px rgba(255, 255, 255, 0.3);
-  }
-
-  .voice-ring.has-error {
-    background: linear-gradient(135deg, #dc2626 0%, #ef4444 100%);
-    box-shadow:
-      0 0 0 4px rgba(220, 38, 38, 0.2),
-      0 8px 24px rgba(220, 38, 38, 0.25),
-      inset 0 2px 4px rgba(255, 255, 255, 0.2);
-  }
-
-  .voice-ring.is-starting {
-    background: linear-gradient(135deg, var(--purple) 0%, #c4a8e0 100%);
-    animation: voice-ring-warmup 1s ease-out infinite;
   }
 
   .voice-status {
