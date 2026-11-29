@@ -160,6 +160,79 @@
     transition: color 200ms ease-out;
   }
 
+  .voice-mic-button {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 60px;
+    height: 60px;
+    margin: 0;
+    border-radius: 50%;
+    background: transparent;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color 200ms ease-out;
+    z-index: 10;
+  }
+
+  .voice-mic-button svg {
+    flex: none;
+    color: var(--purple);
+    fill: none;
+    stroke: currentColor;
+    transition: color 200ms ease-out;
+  }
+
+  .voice-mic-button:focus-visible {
+    outline: 2px solid var(--forest);
+    outline-offset: 2px;
+  }
+
+  .voice-mic-button:focus-visible::before {
+    content: '';
+    position: absolute;
+    inset: -4px;
+    border-radius: 50%;
+    border: 2px solid var(--forest);
+    box-shadow: 0 0 0 2px white;
+  }
+
+  .voice-mic-button:hover:not(:disabled) {
+    background-color: rgba(167, 139, 206, 0.1);
+  }
+
+  .voice-mic-button:active:not(:disabled) {
+    background-color: rgba(167, 139, 206, 0.15);
+  }
+
+  .voice-mic-button.is-listening svg {
+    color: #dc2626;
+    animation: mic-pulse 0.8s ease-in-out infinite;
+  }
+
+  .voice-mic-button.is-processing svg {
+    color: var(--forest);
+    animation: mic-spin 1s linear infinite;
+  }
+
+  .voice-mic-button.has-preview svg {
+    color: var(--purple);
+  }
+
+  .voice-mic-button.has-error svg {
+    color: #dc2626;
+  }
+
+  .voice-mic-button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
   .arrow-motion {
     transition: transform 200ms ease-out;
   }
@@ -254,75 +327,6 @@
 
   .voice-ring.is-starting {
     animation: voice-ring-warmup 1s ease-out infinite;
-  }
-
-  .voice-mic-button {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    width: 60px;
-    height: 60px;
-    border-radius: 50%;
-    background: transparent;
-    border: none;
-    padding: 0;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: background-color 200ms ease-out;
-    z-index: 10;
-  }
-
-  .voice-mic-button svg {
-    color: var(--purple);
-    transition: color 200ms ease-out;
-  }
-
-  .voice-mic-button:focus-visible {
-    outline: 2px solid var(--forest);
-    outline-offset: 2px;
-  }
-
-  .voice-mic-button:focus-visible::before {
-    content: '';
-    position: absolute;
-    inset: -4px;
-    border-radius: 50%;
-    border: 2px solid var(--forest);
-    box-shadow: 0 0 0 2px white;
-  }
-
-  .voice-mic-button:hover:not(:disabled) {
-    background-color: rgba(167, 139, 206, 0.1);
-  }
-
-  .voice-mic-button:active:not(:disabled) {
-    background-color: rgba(167, 139, 206, 0.15);
-  }
-
-  .voice-mic-button.is-listening svg {
-    color: #dc2626;
-    animation: mic-pulse 0.8s ease-in-out infinite;
-  }
-
-  .voice-mic-button.is-processing svg {
-    color: var(--forest);
-    animation: mic-spin 1s linear infinite;
-  }
-
-  .voice-mic-button.has-preview svg {
-    color: var(--purple);
-  }
-
-  .voice-mic-button.has-error svg {
-    color: #dc2626;
-  }
-
-  .voice-mic-button:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
   }
 
   .voice-status {
@@ -513,3 +517,5 @@
     padding-inline: 3rem;
   }
 }
+
+

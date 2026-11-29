@@ -1157,7 +1157,7 @@ return (
                 <div className="voice-ring-inner" />
               </div>
 
-              <Button
+              <button
                 type="button"
                 onClick={startVoiceCapture}
                 onKeyDown={event => {
@@ -1177,7 +1177,7 @@ return (
                 <span className="mic-motion flex h-full w-full items-center justify-center">
                   <Mic aria-hidden="true" className="h-10 w-10" />
                 </span>
-              </Button>
+              </button>
             </div>
 
             <div className="voice-status" role="status" aria-live="polite" aria-atomic="true">
