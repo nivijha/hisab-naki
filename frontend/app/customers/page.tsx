@@ -3,9 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Plus, Search, X, Users, Edit, Trash2, Eye } from 'lucide-react';
+import { Plus, Search, X, Users, Edit, Trash2, Eye, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
 import { PageHeader } from '@/components/layout/page-header';
 import { DashboardAccessBoundary } from '@/components/auth/dashboard-access-boundary';
@@ -126,7 +125,8 @@ function PanelError({ panel, retry, message }: { panel: string; retry: () => voi
   );
 }
 
-function SearchInput({ value, onChange, onClear, placeholder, autoFocus = false }: {
+function SearchInput({ id, value, onChange, onClear, placeholder, autoFocus = false }: {
+  id: string;
   value: string;
   onChange: (value: string) => void;
   onClear: () => void;
@@ -144,6 +144,7 @@ function SearchInput({ value, onChange, onClear, placeholder, autoFocus = false 
       <Search className="search-control__icon h-4 w-4" aria-hidden="true" />
       <input
         ref={inputRef}
+        id={id}
         type="search"
         value={value}
         onChange={(e: React.ChangeEvent<HTMLInputElement>) => onChange(e.target.value)}
@@ -169,92 +170,69 @@ function SearchInput({ value, onChange, onClear, placeholder, autoFocus = false 
 
 function CustomerCard({
   customer,
-  duplicate,
   onEdit,
   onDelete,
   onViewLedger,
   disabled,
 }: {
   customer: Customer;
-  duplicate: boolean;
-  onEdit: () => void;
-  onDelete: () => void;
+  onEdit: (opener: HTMLButtonElement) => void;
+  onDelete: (opener: HTMLButtonElement) => void;
   onViewLedger: () => void;
   disabled: boolean;
 }) {
   const outstanding = formatInrAmount(customer.outstandingBalance);
-  const isPositive = !customer.outstandingBalance.startsWith('-');
 
   return (
-    <Link
-      href={`/customers/${customer.id}`}
-      className="block rounded-lg border border-forest/10 bg-white transition-colors hover:bg-beige-light/50 focus-visible:outline-2 focus-visible:outline-forest focus-visible:outline-offset-2"
-      onClick={(e: React.MouseEvent<HTMLAnchorElement>) => {
-        if (e.currentTarget === e.target) return;
-        e.preventDefault();
-      }}
-    >
-      <div className="p-4 sm:p-5">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0 flex-1 space-y-2">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="font-semibold text-forest text-base leading-snug break-words">{customer.name}</p>
-                {duplicate && <p className="mt-0.5 text-xs text-muted">Customer ID {customer.id}</p>}
-              </div>
-              <span className="ui-badge ui-badge--accent shrink-0 whitespace-nowrap">
-                {customer.transactionCount} txn{customer.transactionCount !== 1 ? 's' : ''}
-              </span>
-            </div>
-
-            <p className="text-sm text-muted break-words">{customer.phone || 'No phone saved'}</p>
-
-            <div className="flex items-baseline gap-1.5">
-              <span className={`font-bold text-forest [overflow-wrap:anywhere] ${outstanding.length > 14 ? 'text-[clamp(0.875rem,2.5vw,1.125rem)]' : 'text-lg'}`}>
-                {outstanding}
-              </span>
-              <span className="text-xs text-muted">outstanding</span>
-            </div>
+    <li className="min-w-0 rounded-lg border border-forest/10 bg-white p-3.5 transition-colors hover:border-forest/25 sm:p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="min-w-0 break-words text-base font-semibold leading-6 text-forest">{customer.name}</p>
+            <span className="ui-badge ui-badge--accent shrink-0">
+              {customer.transactionCount} txn{customer.transactionCount !== 1 ? 's' : ''}
+            </span>
           </div>
-
-          <div className="flex flex-col gap-2 shrink-0 sm:flex-row">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="w-full sm:w-auto min-w-[100px] justify-center gap-1.5"
-              disabled={disabled}
-              onClick={e => { e.preventDefault(); e.stopPropagation(); onViewLedger(); }}
-            >
-              <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-              View ledger
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              className="w-full sm:w-auto min-w-[80px] justify-center gap-1.5"
-              disabled={disabled}
-              onClick={e => { e.preventDefault(); e.stopPropagation(); onEdit(); }}
-            >
-              <Edit className="h-3.5 w-3.5" aria-hidden="true" />
-              Edit
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              size="sm"
-              className="w-full sm:w-auto min-w-[80px] justify-center gap-1.5"
-              disabled={disabled}
-              onClick={e => { e.preventDefault(); e.stopPropagation(); onDelete(); }}
-            >
-              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-              Delete
-            </Button>
-          </div>
+          <p className="mt-0.5 break-words text-sm text-muted">
+            {customer.phone ? customer.phone : 'No phone number saved'}
+          </p>
+        </div>
+        <div className="min-w-0 sm:min-w-[150px] sm:text-right">
+          <p className="text-xs text-muted">Amount Due</p>
+          <p className={`font-bold leading-6 text-forest [overflow-wrap:anywhere] ${outstanding.length > 14 ? 'text-[clamp(0.875rem,2.5vw,1.125rem)]' : 'text-lg'}`}>
+            {outstanding}
+          </p>
         </div>
       </div>
-    </Link>
+      <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-forest/10 pt-3">
+        <Button type="button" size="sm" className="min-w-[118px] gap-1.5" disabled={disabled} onClick={onViewLedger}>
+          <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+          View Ledger
+        </Button>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          className="min-w-[88px] gap-1.5"
+          disabled={disabled}
+          onClick={event => onEdit(event.currentTarget)}
+        >
+          <Edit className="h-3.5 w-3.5" aria-hidden="true" />
+          Edit
+        </Button>
+        <Button
+          type="button"
+          variant="destructive"
+          size="sm"
+          className="min-w-[88px] gap-1.5"
+          disabled={disabled}
+          onClick={event => onDelete(event.currentTarget)}
+        >
+          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+          Delete
+        </Button>
+      </div>
+    </li>
   );
 }
 
@@ -305,7 +283,7 @@ function CustomerForm({
       <div>
         <h3 className="font-semibold text-forest">{mode === 'create' ? 'Add customer' : 'Edit customer'}</h3>
         {mode === 'edit' && customer && (
-          <p className="mt-1 text-xs text-muted">Editing {customer.name} · Customer ID {customer.id}</p>
+          <p className="mt-1 text-xs text-muted">Editing {customer.name}</p>
         )}
       </div>
 
@@ -378,6 +356,7 @@ function DeleteConfirmation({
   return (
     <section
       role="dialog"
+      aria-modal="true"
       aria-labelledby="delete-customer-title"
       aria-describedby="delete-customer-identity delete-customer-warning"
       className="dialog-surface space-y-4 text-forest"
@@ -392,7 +371,9 @@ function DeleteConfirmation({
         <h3 id="delete-customer-title" className="font-semibold text-forest">Delete this customer?</h3>
         <p id="delete-customer-identity" className="mt-1 break-words text-sm">
           {customer.name}{customer.phone ? ` · ${customer.phone}` : ''}
-          <span className="block text-xs text-muted">Customer ID {customer.id}</span>
+        </p>
+        <p className="mt-2 text-sm">
+          Amount Due: <strong className="font-semibold">{formatInrAmount(customer.outstandingBalance)}</strong>
         </p>
       </div>
       <p id="delete-customer-warning" className="text-sm text-muted">
@@ -424,12 +405,20 @@ function DeleteConfirmation({
   );
 }
 
-function EmptyState() {
+function EmptyState({ onAdd }: { onAdd: () => void }) {
   return (
-    <div className="flex flex-col items-center justify-center py-12 text-muted">
-      <Users className="h-10 w-10 opacity-50 mb-3" />
-      <p className="text-base font-medium text-forest">No customers yet</p>
-      <p className="mt-1 text-sm text-muted">Add your first customer to get started</p>
+    <div className="flex flex-col items-center justify-center gap-3 py-12 text-center text-muted">
+      <div className="flex h-12 w-12 items-center justify-center rounded-full bg-forest/10 text-forest">
+        <Users className="h-6 w-6" aria-hidden="true" />
+      </div>
+      <div>
+        <p className="text-base font-medium text-forest">No customers yet</p>
+        <p className="mt-1 text-sm text-muted">Add your first customer to start tracking credits and payments.</p>
+      </div>
+      <Button type="button" size="sm" className="gap-1.5" onClick={onAdd}>
+        <Plus className="h-4 w-4" aria-hidden="true" />
+        Add Customer
+      </Button>
     </div>
   );
 }
@@ -450,11 +439,23 @@ function ErrorState({ retry }: { retry: () => void }) {
   );
 }
 
-function NoResultsState() {
+function NoResultsState({ query, onClear }: { query: string; onClear: () => void }) {
   return (
-    <p role="status" className="min-h-28 py-4 text-center text-sm text-muted">
-      No customers match that name or phone number. Try a different name or number.
-    </p>
+    <div className="flex flex-col items-center justify-center gap-3 py-10 text-center text-muted">
+      <div className="flex h-12 w-12 items-center justify-center rounded-full bg-forest/10 text-forest">
+        <Search className="h-6 w-6" aria-hidden="true" />
+      </div>
+      <div>
+        <p className="text-base font-medium text-forest">No matching customers</p>
+        <p className="mt-1 text-sm text-muted">
+          No customers match {query ? `“${query}”` : 'your search'}. Try a different name or phone number.
+        </p>
+      </div>
+      <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={onClear}>
+        <X className="h-4 w-4" aria-hidden="true" />
+        Clear search
+      </Button>
+    </div>
   );
 }
 
@@ -543,17 +544,14 @@ export default function CustomersPage() {
   const customerNameField = useRef<HTMLInputElement>(null!);
   const customers = customerState.data ?? [];
 
-  const { filteredCustomers, customerNameCounts } = useMemo(() => {
+  const filteredCustomers = useMemo(() => {
     const query = customerSearch.trim().toLowerCase();
     const phoneQuery = /^[+\d\s().-]+$/.test(query) ? query.replace(/\D/g, '') : '';
-    const customerNameCounts = new Map<string, number>();
-    const filteredCustomers = customers.filter(customer => {
+    return customers.filter(customer => {
       const name = customer.name.trim().toLowerCase();
-      customerNameCounts.set(name, (customerNameCounts.get(name) ?? 0) + 1);
       return name.includes(query) || customer.phone?.toLowerCase().includes(query)
         || (phoneQuery && customer.phone?.replace(/\D/g, '').includes(phoneQuery));
     });
-    return { filteredCustomers, customerNameCounts };
   }, [customerSearch, customers]);
 
   const restoreCustomerActionFocus = () => {
@@ -773,12 +771,25 @@ export default function CustomersPage() {
           description={`Manage customers for ${selectedBusiness?.businessName ?? 'your business'}`}
           backHref="/dashboard"
           backLabel="Back to dashboard"
+          actions={
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="ui-badge ui-badge--neutral min-h-10 gap-1.5 px-3 text-sm">
+                <strong className="font-bold">{customers.length}</strong>
+                <span className="text-muted">{customers.length === 1 ? 'customer' : 'customers'}</span>
+              </span>
+              <Link
+                href="/transactions"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-control border border-forest/15 bg-white px-3 text-sm font-medium text-forest transition-colors hover:border-forest/35 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+              >
+                View all transactions
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            </div>
+          }
         />
 
-        {/* Customer Overview Section */}
         <ScrollReveal className="surface-card">
           <div className="flex flex-col gap-4 p-4 sm:p-5">
-            {/* Section Header with Add button */}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-lg font-semibold text-forest">All customers</h2>
               <Button
@@ -790,21 +801,24 @@ export default function CustomersPage() {
                 onClick={openCreateCustomer}
               >
                 <Plus className="h-4 w-4 mr-2" aria-hidden="true" />
-                Add customer
+                Add Customer
               </Button>
             </div>
 
-            {/* Search */}
-            <SearchInput
-              value={customerSearch}
-              onChange={updateSearch}
-              onClear={clearSearch}
-              placeholder="Search by customer name or phone"
-              autoFocus={!customers.length && !customerEditor && !deleteTarget}
-            />
+            <div className="max-w-2xl">
+              <label htmlFor="customer-page-search" className="sr-only">Search customers</label>
+              <SearchInput
+                id="customer-page-search"
+                value={customerSearch}
+                onChange={updateSearch}
+                onClear={clearSearch}
+                placeholder="Search by name or phone number"
+                autoFocus={!customers.length && !customerEditor && !deleteTarget}
+              />
+              <p className="mt-1.5 text-xs text-muted">Type a customer name or phone number to filter the list.</p>
+            </div>
 
-            {/* Content */}
-            <div className="mt-4 space-y-3">
+            <div className="space-y-3">
               <NoticeBanner message={customerNotice} error={customerNoticeError} onDismiss={() => setCustomerNotice('')} />
 
               {mutationUncertain && (
@@ -848,24 +862,24 @@ export default function CustomersPage() {
               {customerState.status === 'error' && !customers.length && <ErrorState retry={loadCustomers} />}
 
               {customers.length > 0 && filteredCustomers.length > 0 && (
-                filteredCustomers.map(customer => {
-                  const duplicate = (customerNameCounts.get(customer.name.trim().toLowerCase()) ?? 0) > 1;
-                  return (
+                <ul className="space-y-2" role="list">
+                  {filteredCustomers.map(customer => (
                     <CustomerCard
                       key={customer.id}
                       customer={customer}
-                      duplicate={duplicate}
-                      onEdit={() => openEditCustomer(customer, customerActionTrigger.current!)}
-                      onDelete={() => openDeleteConfirmation(customer, customerActionTrigger.current!)}
+                      onEdit={opener => openEditCustomer(customer, opener)}
+                      onDelete={opener => openDeleteConfirmation(customer, opener)}
                       onViewLedger={() => viewLedger(customer.id)}
                       disabled={isMutating}
                     />
-                  );
-                })
+                  ))}
+                </ul>
               )}
 
-              {customers.length > 0 && filteredCustomers.length === 0 && <NoResultsState />}
-              {customers.length === 0 && customerState.status === 'success' && <EmptyState />}
+              {customers.length > 0 && filteredCustomers.length === 0 && (
+                <NoResultsState query={customerSearch.trim()} onClear={clearSearch} />
+              )}
+              {customers.length === 0 && customerState.status === 'success' && <EmptyState onAdd={openCreateCustomer} />}
             </div>
           </div>
         </ScrollReveal>
