@@ -1152,12 +1152,7 @@ return (
           <h2 id="voice-input" className="sr-only">Voice input</h2>
 
           <div className="relative flex flex-col items-center gap-3">
-            <div className="relative h-[80px] w-[80px]">
-              <div aria-hidden="true" className={`voice-ring ${voicePhase === 'listening' ? 'is-listening' : ''} ${voicePhase === 'processing' ? 'is-processing' : ''} ${voicePhase === 'preview' ? 'has-preview' : ''} ${voicePhase === 'error' ? 'has-error' : ''} ${voicePhase === 'starting' ? 'is-starting' : ''}`}>
-                <div className="voice-ring-inner" />
-              </div>
-
-              <button
+            <button
                 type="button"
                 onClick={startVoiceCapture}
                 onKeyDown={event => {
@@ -1174,12 +1169,14 @@ return (
                 aria-label={voicePhase === 'listening' ? 'Stop listening' : voicePhase === 'starting' ? 'Starting microphone…' : 'Start voice recording'}
                 className={`voice-mic-button ${voicePhase === 'listening' ? 'is-listening' : ''} ${voicePhase === 'processing' ? 'is-processing' : ''} ${voicePhase === 'preview' ? 'has-preview' : ''} ${voicePhase === 'error' ? 'has-error' : ''} ${voicePhase === 'starting' ? 'is-starting' : ''}`}
               >
+                <div className={`voice-ring ${voicePhase === 'listening' ? 'is-listening' : ''} ${voicePhase === 'processing' ? 'is-processing' : ''} ${voicePhase === 'preview' ? 'has-preview' : ''} ${voicePhase === 'error' ? 'has-error' : ''} ${voicePhase === 'starting' ? 'is-starting' : ''}`} aria-hidden="true">
+                  <div className="voice-ring-inner" />
+                </div>
                 <span className="mic-motion flex h-full w-full items-center justify-center">
                   <Mic aria-hidden="true" className="h-10 w-10" fill="none" />
                 </span>
               </button>
-            </div>
-            {voicePhase === 'idle' && (
+              {voicePhase === 'idle' && (
               <p className="text-xs text-muted">Tap to speak</p>
             )}
 
