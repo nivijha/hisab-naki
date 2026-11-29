@@ -1,11 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useParams, useRouter } from 'next/navigation';
-import { ArrowRight, Users, CreditCard, TrendingUp, List, Filter } from 'lucide-react';
+import { useParams } from 'next/navigation';
+import { ArrowRight, Users, CreditCard, TrendingUp, List, ReceiptText } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
 import { PageHeader } from '@/components/layout/page-header';
 import { useAuth } from '@/components/auth/auth-provider';
@@ -52,7 +51,8 @@ type PanelState<T> =
 
 function panelErrorMessage(error: unknown) {
   if (!(error instanceof ApiError)) return undefined;
-  if (error.kind === 'timeout' || error.kind === 'network') return error.message;
+  if (error.kind === 'timeout') return 'The request took too long. Please try again.';
+  if (error.kind === 'network') return 'Check your connection and try again.';
   if (error.status === 429) return 'Too many requests. Please wait before retrying.';
   if (error.status && error.status >= 500) return 'HisabNaki is temporarily unavailable. Please try again later.';
 }
@@ -110,51 +110,69 @@ function useDashboardPanel<T>(path: string, normalize: (data: unknown) => T | nu
   return { state, load };
 }
 
-function PanelError({ panel, retry, message }: { panel: string; retry: () => void; message?: string }) {
+function LedgerError({ retry, message }: { retry: () => void; message?: string }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-2 text-center text-sm text-muted py-8">
-      <p role="status">Couldn't load {panel}.{message && ` ${message}`}</p>
+    <div className="flex flex-col items-center justify-center gap-2 py-8 text-center text-sm text-muted">
+      <p role="alert">We couldn’t load this ledger.{message && ` ${message}`}</p>
       <Button type="button" variant="link" size="sm" onClick={retry} className="underline">
-        Retry
+        Try again
       </Button>
     </div>
   );
 }
 
-function TransactionRows({ transactions, customerLedger = false }: {
-  transactions: Transaction[];
-  customerLedger?: boolean;
-}) {
-  const formatDate = (value: string) =>
-    new Date(value).toLocaleString('en-IN', {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-    });
+function formatDate(value: string) {
+  return new Date(value).toLocaleString('en-IN', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  });
+}
 
+const TRANSACTION_TYPE_LABELS: Record<string, string> = {
+  CREDIT: 'Given on Credit',
+  PAYMENT: 'Payment Received',
+  SALE: 'Sale',
+  EXPENSE: 'Expense',
+  OPENING_BALANCE: 'Opening Balance',
+  SALE_RETURN: 'Sale Return',
+  REFUND: 'Refund',
+};
+
+function transactionTypeLabel(type: string) {
+  return TRANSACTION_TYPE_LABELS[type] ?? type.replace(/_/g, ' ');
+}
+
+function TransactionTypeBadge({ type, status }: { type: Transaction['type']; status: Transaction['status'] }) {
+  const label = transactionTypeLabel(type);
+  if (status === 'VOIDED') {
+    return <span className="ui-badge ui-badge--neutral max-w-full">Voided · {label}</span>;
+  }
+  const variant = type === 'PAYMENT' ? 'ui-badge--accent'
+    : type === 'CREDIT' ? 'ui-badge--success'
+      : type === 'SALE' ? 'ui-badge--success'
+        : 'ui-badge--neutral';
+  return <span className={`ui-badge max-w-full ${variant}`}>{label}</span>;
+}
+
+function TransactionRows({ transactions }: { transactions: Transaction[] }) {
   return (
-    <ul className="space-y-3" role="list">
+    <ul className="space-y-2" role="list">
       {transactions.map(transaction => (
-        <li key={transaction.id} className="flex flex-col items-stretch justify-between gap-2 rounded-lg border border-forest/10 p-3 sm:flex-row sm:items-center">
-          <div className="min-w-0 break-words">
-            {customerLedger ? (
-              <p className="text-sm font-semibold text-forest">{transaction.description || 'Transaction'}</p>
-            ) : (
-              <p className="text-sm font-semibold text-forest">{transaction.customer?.name || 'General'}</p>
-            )}
-            <p className="text-xs text-muted">
-              {!customerLedger && `${transaction.description || 'Transaction'} • `}
-              {formatDate(transaction.createdAt)}
-            </p>
+        <li key={transaction.id} className="flex min-w-0 flex-col gap-2 rounded-lg border border-forest/10 bg-white p-3 transition-colors hover:border-forest/20 sm:flex-row sm:items-center sm:gap-4">
+          <div className="flex min-w-0 flex-1 items-start gap-3">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-beige-light text-forest" aria-hidden="true">
+              <ReceiptText className="h-4 w-4" />
+            </div>
+            <div className="min-w-0 break-words">
+              <p className="text-sm font-semibold leading-5 text-forest">{transaction.description || 'No description'}</p>
+              <p className="mt-0.5 text-xs leading-5 text-muted">Date · {formatDate(transaction.createdAt)}</p>
+            </div>
           </div>
-          <div className="max-w-full shrink-0 text-left sm:max-w-[50%] sm:text-right">
-            <p className={`text-xs font-bold [overflow-wrap:anywhere] sm:text-sm ${transaction.status === 'VOIDED' ? 'text-muted line-through decoration-muted' : 'text-forest'}`}>
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 sm:min-w-[180px] sm:flex-col sm:items-end sm:justify-center">
+            <p className={`text-base font-bold leading-6 [overflow-wrap:anywhere] ${transaction.status === 'VOIDED' ? 'text-muted line-through decoration-muted' : 'text-forest'}`}>
               {formatInrAmount(transaction.amount)}
             </p>
-            <p className={`ui-badge mt-0.5 max-w-full ${
-              transaction.status === 'VOIDED' ? 'ui-badge--neutral' : transaction.type === 'PAYMENT' ? 'ui-badge--accent' : transaction.type === 'CREDIT' ? 'ui-badge--success' : 'ui-badge--neutral'
-            }`}>
-              {transaction.status === 'VOIDED' ? `Voided ${transaction.type === 'PAYMENT' ? 'repayment' : transaction.type.toLowerCase()}` : transaction.type === 'PAYMENT' ? 'Repayment' : transaction.type === 'CREDIT' ? 'Credit' : transaction.type}
-            </p>
+            <TransactionTypeBadge type={transaction.type} status={transaction.status} />
           </div>
         </li>
       ))}
@@ -162,168 +180,186 @@ function TransactionRows({ transactions, customerLedger = false }: {
   );
 }
 
-function LedgerSection({ id, title, onClose, children }: { id: string; title: string; onClose: () => void; children: ReactNode }) {
-  const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => focusInView(heading.current, 112), []);
-
+function OverviewSkeleton() {
   return (
-    <section
-      id={id}
-      aria-labelledby={`${id}-title`}
-      className="space-y-3 rounded-lg border border-forest/10 bg-beige-light p-3"
-      onKeyDown={event => {
-        if (event.key !== 'Escape') return;
-        event.preventDefault();
-        event.stopPropagation();
-        onClose();
-      }}
-    >
-      <div className="flex flex-wrap items-center justify-between gap-x-3">
-        <h4 id={`${id}-title`} ref={heading} tabIndex={-1} className="scroll-mt-2 text-base font-semibold text-forest [overflow-wrap:anywhere]">{title}</h4>
-        <Button type="button" variant="link" size="sm" aria-label={`Close ${title.toLowerCase()}`} onClick={onClose}>Close</Button>
+    <section className="surface-card p-4 sm:p-5" aria-busy="true" aria-label="Loading customer overview">
+      <div className="animate-pulse space-y-4">
+        <div className="flex items-center gap-3">
+          <span className="h-11 w-11 shrink-0 rounded-xl bg-forest/10" />
+          <div className="min-w-0 flex-1 space-y-2">
+            <span className="block h-3 w-24 rounded-full bg-forest/10" />
+            <span className="block h-6 w-48 max-w-full rounded-full bg-forest/10" />
+          </div>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <span className="h-20 rounded-xl bg-forest/10" />
+          <span className="h-20 rounded-xl bg-forest/10" />
+        </div>
       </div>
-      {children}
     </section>
   );
 }
 
-function focusInView(element: HTMLElement | null, spaceBelow = 0) {
-  if (!element) return;
-  element.focus({ preventScroll: true });
-  const { top, bottom } = element.getBoundingClientRect();
-  const topInset = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
-  if (top < topInset || bottom > window.innerHeight - spaceBelow) {
-    element.scrollIntoView({ block: spaceBelow ? 'start' : 'nearest', behavior: 'instant' });
-  }
+function TransactionHistorySkeleton() {
+  return (
+    <div className="space-y-2" aria-busy="true" aria-label="Loading transaction history">
+      {[0, 1, 2].map(item => (
+        <div key={item} className="flex animate-pulse items-center gap-3 rounded-lg border border-forest/10 bg-white p-3">
+          <span className="h-8 w-8 shrink-0 rounded-full bg-forest/10" />
+          <div className="min-w-0 flex-1 space-y-2">
+            <span className="block h-3 w-2/5 rounded-full bg-forest/10" />
+            <span className="block h-3 w-1/4 rounded-full bg-forest/10" />
+          </div>
+          <span className="h-6 w-24 shrink-0 rounded-full bg-forest/10" />
+        </div>
+      ))}
+    </div>
+  );
 }
 
 export default function CustomerDetailPage() {
   const params = useParams();
-  const router = useRouter();
   const { selectedBusiness } = useAuth();
   const customerId = params.id as string;
   const { state, load } = useDashboardPanel<CustomerLedger>(`/api/customers/${encodeURIComponent(customerId)}`, normalizeCustomerLedger, true);
   const ledger = state.status === 'success' && state.data.id === customerId ? state.data : null;
 
-  const backHref = '/customers';
   const transactionsHref = useMemo(() => buildTransactionHistoryPath({
     page: 1,
     limit: 20,
     customerId: customerId,
   }), [customerId]);
 
+  const pageTitle = ledger?.name
+    ?? (state.status === 'loading' ? 'Loading customer…' : state.status === 'not-found' ? 'Customer not found' : 'Customer');
+
   return (
-    <div className="min-w-0 space-y-6 sm:space-y-8">
-        <PageHeader
-          title={ledger?.name || 'Customer'}
-          description="Customer ledger and transaction history."
-          backHref={backHref}
-          backLabel="Back to customers"
-        />
+    <div className="min-w-0 space-y-5 sm:space-y-7">
+      <PageHeader
+        title={pageTitle}
+        description={ledger
+          ? `Customer ledger for ${selectedBusiness?.businessName ?? 'your business'}.`
+          : 'Customer overview and transaction history.'}
+        backHref="/customers"
+        backLabel="Back to customers"
+      />
 
-        <ScrollReveal className="grid min-w-0 grid-cols-1 gap-3 min-[375px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-5">
-          <Card>
-            <CardHeader className="items-center justify-between space-y-0 px-2 pb-2 text-center sm:px-4">
-              <h3 className="flex min-h-10 items-center text-sm font-medium tracking-tight text-muted">Outstanding balance</h3>
-              <div className="h-9 w-9 rounded-md flex items-center justify-center text-forest bg-beige"><CreditCard className="h-5 w-5" /></div>
-            </CardHeader>
-            <CardContent className="px-1 text-center">
-              {state.status === 'loading' ? (
-                <div aria-hidden="true" className="flex h-8 items-center justify-center">
-                  <span className="h-4 w-16 max-w-[80%] rounded-full bg-forest/10" />
-                </div>
-              ) : ledger ? (
-                <p className="font-bold leading-8 text-forest [overflow-wrap:anywhere] text-2xl min-[375px]:max-sm:text-[clamp(1rem,4vw,1.25rem)]">
-                  {formatInrAmount(ledger.outstandingBalance)}
-                </p>
-              ) : (
-                <p className="font-bold leading-8 text-forest">—</p>
-              )}
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="items-center justify-between space-y-0 px-2 pb-2 text-center sm:px-4">
-              <h3 className="flex min-h-10 items-center text-sm font-medium tracking-tight text-muted">Total transactions</h3>
-              <div className="h-9 w-9 rounded-md flex items-center justify-center text-purple bg-purple/5"><TrendingUp className="h-5 w-5" /></div>
-            </CardHeader>
-            <CardContent className="px-1 text-center">
-              {state.status === 'loading' ? (
-                <div aria-hidden="true" className="flex h-8 items-center justify-center">
-                  <span className="h-4 w-16 max-w-[80%] rounded-full bg-forest/10" />
-                </div>
-              ) : ledger ? (
-                <p className="font-bold leading-8 text-forest [overflow-wrap:anywhere] text-2xl min-[375px]:max-sm:text-[clamp(1rem,4vw,1.25rem)]">
-                  {ledger.transactions.length}
-                </p>
-              ) : (
-                <p className="font-bold leading-8 text-forest">—</p>
-              )}
-            </CardContent>
-          </Card>
-        </ScrollReveal>
-
-        <ScrollReveal delay={0.05} className="surface-card p-4 sm:p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-lg bg-purple/10 flex items-center justify-center">
-                <List className="h-5 w-5 text-purple" aria-hidden="true" />
+      {state.status === 'loading' ? (
+        <OverviewSkeleton />
+      ) : ledger ? (
+        <ScrollReveal className="surface-card p-4 sm:p-5">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+            <div className="flex min-w-0 items-start gap-3">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-purple/10 text-purple">
+                <Users className="h-5 w-5" aria-hidden="true" />
               </div>
-              <div>
-                <h3 className="text-lg font-semibold text-forest">Quick actions</h3>
-                <p className="text-xs text-muted">Navigate to detailed views</p>
+              <div className="min-w-0">
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted">Customer overview</p>
+                <h2 className="mt-1 break-words text-2xl font-bold leading-8 text-forest">{ledger.name}</h2>
+                <p className="mt-1 text-sm text-muted">{ledger.phone ? ledger.phone : 'No phone number saved'}</p>
               </div>
             </div>
+            <div className="grid w-full gap-3 sm:grid-cols-2 lg:w-auto lg:min-w-[340px]">
+              <div className="rounded-xl border border-purple/25 bg-purple/5 p-4">
+                <div className="flex items-center gap-2 text-muted">
+                  <CreditCard className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <p className="text-xs font-medium">Outstanding balance</p>
+                </div>
+                <p className="mt-2 break-words text-2xl font-bold leading-8 text-forest sm:text-3xl">
+                  {formatInrAmount(ledger.outstandingBalance)}
+                </p>
+              </div>
+              <div className="rounded-xl border border-forest/10 bg-beige-light p-4">
+                <div className="flex items-center gap-2 text-muted">
+                  <TrendingUp className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <p className="text-xs font-medium">Total transactions</p>
+                </div>
+                <p className="mt-2 text-2xl font-bold leading-8 text-forest sm:text-3xl">{ledger.transactions.length}</p>
+              </div>
+            </div>
+          </div>
+          <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-forest/10 pt-4">
             <Link
               href={transactionsHref}
-              className="inline-flex items-center gap-1.5 min-h-11 px-4 rounded-lg border border-forest/20 bg-white text-sm font-medium text-forest hover:bg-beige-light hover:border-forest/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest transition-colors"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-control bg-purple px-4 text-sm font-semibold text-forest-dark transition-colors hover:bg-purple-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
             >
-              <Filter className="h-4 w-4" aria-hidden="true" />
               View all transactions
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>
         </ScrollReveal>
+      ) : state.status === 'not-found' ? (
+        <section className="surface-card p-6 text-center">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-forest/10 text-forest">
+            <Users className="h-6 w-6" aria-hidden="true" />
+          </div>
+          <h2 className="mt-3 text-lg font-semibold text-forest">Customer not found</h2>
+          <p className="mt-1 text-sm text-muted">This customer may have been removed or is no longer available.</p>
+          <Link
+            href="/customers"
+            className="mt-4 inline-flex min-h-11 items-center rounded-control border border-forest/20 bg-white px-4 text-sm font-medium text-forest transition-colors hover:bg-beige-light focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+          >
+            Back to customers
+          </Link>
+        </section>
+      ) : state.status === 'error' ? (
+        <section className="surface-card p-4 sm:p-5">
+          <LedgerError retry={() => void load()} message={state.message} />
+        </section>
+      ) : null}
 
-        <ScrollReveal delay={0.1} className="surface-card p-5">
-          <CardHeader className="px-0 pt-0">
-            <div className="flex flex-wrap items-center justify-between gap-x-3">
-              <CardTitle tabIndex={-1} className="text-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest">Transaction history</CardTitle>
-              <Link
-                href={transactionsHref}
-                className="inline-flex items-center gap-1 text-xs font-medium text-forest underline underline-offset-2 hover:text-forest-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
-                aria-label="View all transactions for this customer"
-              >
-                <ArrowRight className="h-3 w-3" aria-hidden="true" />
-                View all
-              </Link>
+      <ScrollReveal delay={0.05} className="surface-card p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-purple/10 text-purple">
+              <List className="h-5 w-5" aria-hidden="true" />
             </div>
-          </CardHeader>
-          <CardContent className="px-0 pb-0">
-            {state.status === 'loading' ? (
-              <p role="status" className="flex min-h-28 items-center justify-center text-sm text-muted">Loading transaction history…</p>
-            ) : state.status === 'not-found' ? (
-              <p role="status" className="flex min-h-28 items-center justify-center text-sm text-muted">This customer could not be found.</p>
-            ) : state.status === 'error' ? (
-              <PanelError panel="customer ledger" retry={load} message={state.message} />
-            ) : ledger ? (
-              <>
-                <div className="space-y-1 [overflow-wrap:anywhere] mb-4">
-                  <p className="text-lg font-semibold text-forest">{ledger.name}</p>
-                  {ledger.phone && <p className="text-sm text-muted">{ledger.phone}</p>}
-                  <p className="text-xs text-muted">Customer ID {ledger.id}</p>
-                  <p className="text-sm text-muted">Outstanding balance</p>
-                  <strong className="block text-[clamp(0.75rem,4vw,1.125rem)] text-forest [overflow-wrap:anywhere]">{formatInrAmount(ledger.outstandingBalance)}</strong>
+            <div>
+              <h3 className="text-lg font-semibold text-forest">Transaction History</h3>
+              <p className="text-xs text-muted">Credits, payments, sales and expenses for this customer.</p>
+            </div>
+          </div>
+          {ledger && ledger.transactions.length > 0 && (
+            <span className="ui-badge ui-badge--neutral">
+              {ledger.transactions.length} transaction{ledger.transactions.length !== 1 ? 's' : ''}
+            </span>
+          )}
+        </div>
+        <div className="mt-4">
+          {state.status === 'loading' ? (
+            <div role="status">
+              <span className="sr-only">Loading transaction history…</span>
+              <TransactionHistorySkeleton />
+            </div>
+          ) : ledger ? (
+            ledger.transactions.length > 0 ? (
+              <TransactionRows transactions={ledger.transactions} />
+            ) : (
+              <div role="status" className="flex flex-col items-center justify-center gap-3 py-10 text-center text-muted">
+                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-forest/10 text-forest">
+                  <ReceiptText className="h-6 w-6" aria-hidden="true" />
                 </div>
-                {ledger.transactions.length > 0 ? (
-                  <>
-                    <p className="text-xs text-muted">Entries returned by the ledger: {ledger.transactions.length}. Older records may be outside this view.</p>
-                    <TransactionRows transactions={ledger.transactions} customerLedger />
-                  </>
-                ) : (
-                  <p role="status" className="text-sm text-muted">No transactions for this customer.</p>
-                )}
-              </>
-            ) : null}
-          </CardContent>
+                <div>
+                  <p className="text-base font-medium text-forest">No transactions yet</p>
+                  <p className="mt-1 text-sm text-muted">
+                    Credits, payments, sales and expenses recorded for this customer will appear here.
+                  </p>
+                </div>
+                <Link
+                  href={transactionsHref}
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-control border border-forest/20 bg-white px-4 text-sm font-medium text-forest transition-colors hover:bg-beige-light focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+                >
+                  View all transactions
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
+              </div>
+            )
+          ) : state.status === 'not-found' ? (
+            <p role="status" className="py-8 text-center text-sm text-muted">Customer not found.</p>
+          ) : state.status === 'error' ? (
+            <p role="status" className="py-8 text-center text-sm text-muted">Transaction History is unavailable.</p>
+          ) : null}
+        </div>
       </ScrollReveal>
     </div>
   );
