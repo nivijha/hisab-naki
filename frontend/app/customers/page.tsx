@@ -284,7 +284,7 @@ function CustomerForm({
   onCancel: () => void;
   disabled: boolean;
   saving: boolean;
-  nameFieldRef: React.RefObject<HTMLInputElement>;
+  nameFieldRef: React.RefObject<HTMLInputElement | null>;
 }) {
   useEffect(() => {
     nameFieldRef.current?.focus();
