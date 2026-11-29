@@ -231,7 +231,7 @@ describe('customer service - business-scoped reads', () => {
 
     assert.ok(customer);
     assert.strictEqual(customer.name, 'Raju');
-    assert.strictEqual(customer.outstandingBalance, 300);
+    assert.strictEqual(customer.outstandingBalance, '300');
     assert.strictEqual(customer.transactions.length, 2);
   });
 
@@ -282,7 +282,7 @@ describe('customer service - business-scoped reads', () => {
     assert.strictEqual(customers.length, 2, 'only current-business customers listed');
     const amit = customers.find((c) => c.name === 'Amit');
     assert.ok(amit);
-    assert.strictEqual(amit.outstandingBalance, 300);
+    assert.strictEqual(amit.outstandingBalance, '300');
     assert.strictEqual(amit.transactionCount, 2);
     assert.ok('createdAt' in amit);
     assert.ok('phone' in amit);
@@ -297,7 +297,7 @@ describe('customer service - business-scoped reads', () => {
 
     const customer = await service.getCustomerTransactions(BUSINESS_ID, created.id);
     assert.ok(customer);
-    assert.strictEqual(customer.outstandingBalance, 700);
+    assert.strictEqual(customer.outstandingBalance, '700');
     assert.strictEqual(customer.transactions.length, 1);
     assert.strictEqual(await service.getCustomerTransactions(OTHER_BUSINESS_ID, created.id), null);
   });
@@ -488,7 +488,7 @@ describe('customer service - outstanding balances', () => {
 
     const customer = await service.getCustomerById(BUSINESS_ID, created.id);
     assert.ok(customer);
-    assert.strictEqual(customer.outstandingBalance, 75.25);
+    assert.strictEqual(customer.outstandingBalance, '75.25');
   });
 
   it('integer-based behavior remains correct', async () => {
@@ -504,7 +504,7 @@ describe('customer service - outstanding balances', () => {
 
     const customer = await service.getCustomerById(BUSINESS_ID, created.id);
     assert.ok(customer);
-    assert.strictEqual(customer.outstandingBalance, 250);
+    assert.strictEqual(customer.outstandingBalance, '250');
   });
 
   it('response contract keeps outstandingBalance a number', async () => {
@@ -514,8 +514,8 @@ describe('customer service - outstanding balances', () => {
     repo.transactions.set(a.id, [makeTransaction('t1', 'CREDIT', '10.10')]);
 
     const listed = await service.getCustomersForBusiness(BUSINESS_ID);
-    assert.strictEqual(typeof listed[0].outstandingBalance, 'number');
-    assert.strictEqual(listed[0].outstandingBalance, 10.1);
+    assert.strictEqual(typeof listed[0].outstandingBalance, 'string');
+    assert.strictEqual(listed[0].outstandingBalance, '10.10');
   });
 
   it('overpayment produces a negative number', async () => {
@@ -529,8 +529,8 @@ describe('customer service - outstanding balances', () => {
 
     const customer = await service.getCustomerById(BUSINESS_ID, created.id);
     assert.ok(customer);
-    assert.strictEqual(typeof customer.outstandingBalance, 'number');
-    assert.strictEqual(customer.outstandingBalance, -200);
+    assert.strictEqual(typeof customer.outstandingBalance, 'string');
+    assert.strictEqual(customer.outstandingBalance, '-200');
   });
 
   it('credit SALE increases outstanding and cash SALE does not', async () => {
@@ -544,7 +544,7 @@ describe('customer service - outstanding balances', () => {
 
     const customer = await service.getCustomerById(BUSINESS_ID, created.id);
     assert.ok(customer);
-    assert.strictEqual(customer.outstandingBalance, 1000);
+    assert.strictEqual(customer.outstandingBalance, '1000');
   });
 
   it('EXPENSE and VOIDED transactions do not affect outstanding', async () => {
@@ -561,7 +561,7 @@ describe('customer service - outstanding balances', () => {
 
     const customer = await service.getCustomerById(BUSINESS_ID, created.id);
     assert.ok(customer);
-    assert.strictEqual(customer.outstandingBalance, 500);
+    assert.strictEqual(customer.outstandingBalance, '500');
   });
 
   it('customer list and detail return the same SQL-aligned balance', async () => {
@@ -589,7 +589,7 @@ describe('customer service - outstanding balances', () => {
     const detail = await service.getCustomerById(BUSINESS_ID, created.id);
 
     assert.ok(detail);
-    assert.strictEqual(listed[0].outstandingBalance, 85.35);
+    assert.strictEqual(listed[0].outstandingBalance, '85.35');
     assert.strictEqual(detail.outstandingBalance, listed[0].outstandingBalance);
   });
 
@@ -601,7 +601,7 @@ describe('customer service - outstanding balances', () => {
     const detail = await service.getCustomerById(BUSINESS_ID, created.id);
 
     assert.ok(detail);
-    assert.strictEqual(detail.outstandingBalance, 0);
+    assert.strictEqual(detail.outstandingBalance, '0');
   });
 });
 
@@ -630,7 +630,7 @@ describe('customer service - business-scoped deleteCustomer', () => {
     const result = await service.deleteCustomer(BUSINESS_ID, created.id);
 
     assert.strictEqual(result.ok, true);
-    assert.strictEqual(beforeDelete?.outstandingBalance, 500);
+    assert.strictEqual(beforeDelete?.outstandingBalance, '500');
     assert.strictEqual(repo.transactions.get(created.id)?.length, 1);
     assert.strictEqual(
       calculateOutstandingAmount(repo.transactions.get(created.id) ?? []).toString(),
@@ -729,7 +729,7 @@ describe('customer service - business-scoped deleteCustomer', () => {
 
     const resolved = await service.getCustomerByName(BUSINESS_ID, 'Raju');
     assert.strictEqual(resolved?.id, replacement.id);
-    assert.strictEqual(resolved?.outstandingBalance, 0);
+    assert.strictEqual(resolved?.outstandingBalance, '0');
   });
 
   it('9. deleted customers cannot be updated', async () => {

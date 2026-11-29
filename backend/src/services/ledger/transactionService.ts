@@ -18,7 +18,7 @@ import {
   formatCurrency,
   normalizeAmount,
   toCurrencyText,
-  toDisplayNumber,
+  toDecimalString,
 } from '../../utils/ledger.js';
 import {
   createDashboardService,
@@ -44,7 +44,7 @@ export type CreateTransactionInput = {
   createdByUserId: string;
   customerId?: string | null;
   customerName?: string;
-  amount: number;
+  amount: Prisma.Decimal | number | string;
   type: TransactionCreateType;
   description?: string;
   saleMode?: SaleMode | null;
@@ -224,13 +224,20 @@ function validateCreateInput(input: CreateTransactionInput): void {
   }
 }
 
-function normalizeCreateAmount(amount: number): Prisma.Decimal {
-  if (typeof amount !== 'number' || !Number.isFinite(amount) || amount <= 0) {
+function normalizeCreateAmount(amount: Prisma.Decimal | number | string): Prisma.Decimal {
+  if (
+    (typeof amount === 'number' && (!Number.isFinite(amount) || amount <= 0)) ||
+    (typeof amount === 'string' && (!/^\d+(?:\.\d{1,2})?$/.test(amount.trim()) || new Prisma.Decimal(amount.trim()).lessThanOrEqualTo(0)))
+  ) {
     throw new HttpError(400, 'Amount must be greater than zero.');
   }
 
   try {
-    return normalizeAmount(amount);
+    const normalized = normalizeAmount(amount);
+    if (normalized.abs().greaterThan(new Prisma.Decimal('999999999999.99'))) {
+      throw new HttpError(400, 'Amount exceeds the supported monetary limit.');
+    }
+    return normalized;
   } catch (error) {
     throw new HttpError(
       400,
@@ -365,12 +372,12 @@ export function createTransactionService(
     const customerId = transaction.customerId ?? fallbackCustomer?.id ?? null;
 
     const outstandingBalance = customerId
-      ? toDisplayNumber(
+      ? toDecimalString(
           calculateOutstandingAmount(
             await repository.listForCustomer(customerId, transaction.businessId)
           )
         )
-      : 0;
+      : '0';
 
     return {
       transaction,
@@ -519,7 +526,7 @@ export function createTransactionService(
 
     return {
       customerName: customer.name,
-      outstandingBalance: toDisplayNumber(outstanding),
+      outstandingBalance: toDecimalString(outstanding),
       balanceText: toCurrencyText(outstanding),
     };
   }
@@ -534,7 +541,7 @@ export function createTransactionService(
     );
 
     return {
-      totalOutstanding: toDisplayNumber(total),
+      totalOutstanding: toDecimalString(total),
       totalOutstandingText: toCurrencyText(total),
     };
   }

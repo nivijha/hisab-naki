@@ -1,6 +1,10 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert';
-import { createDashboardService } from '../../../services/dashboard/dashboardService.js';
+import {
+  createDashboardService,
+  getIndiaTodayBoundary,
+  getIndiaTomorrowBoundary,
+} from '../../../services/dashboard/dashboardService.js';
 import type {
   TransactionRepository,
   TransactionWithCustomer,
@@ -127,7 +131,7 @@ describe('dashboard service', () => {
     const service = makeService(repo);
 
     const summary = await service.getDashboardSummary(BUSINESS_ID);
-    assert.strictEqual(summary.todaysSales, 350);
+    assert.strictEqual(summary.todaysSales, '350');
   });
 
   it('2. outstanding balance calculation', async () => {
@@ -144,7 +148,7 @@ describe('dashboard service', () => {
     const service = makeService(repo);
 
     const summary = await service.getDashboardSummary(BUSINESS_ID);
-    assert.strictEqual(summary.totalOutstanding, 300, 'CREDIT 500 - PAYMENT 200; cash SALE/EXPENSE ignored');
+    assert.strictEqual(summary.totalOutstanding, '300', 'CREDIT 500 - PAYMENT 200; cash SALE/EXPENSE ignored');
   });
 
   it('3. recent transaction ordering and limit', async () => {
@@ -183,7 +187,7 @@ describe('dashboard service', () => {
 
     const summary = await service.getDashboardSummary(BUSINESS_ID);
     assert.strictEqual(groupsRead, 1, 'customer groups are read internally');
-    assert.strictEqual(summary.totalOutstanding, 60, 'both customer groups contribute');
+    assert.strictEqual(summary.totalOutstanding, '60', 'both customer groups contribute');
     assert.ok(!('customerCount' in summary), 'customerCount is not part of the API response');
   });
 
@@ -202,7 +206,7 @@ describe('dashboard service', () => {
 
     const summary = await service.getDashboardSummary(BUSINESS_ID);
 
-    assert.strictEqual(summary.totalOutstanding, 400);
+    assert.strictEqual(summary.totalOutstanding, '400');
   });
 
   it('5. empty dashboard', async () => {
@@ -210,11 +214,11 @@ describe('dashboard service', () => {
     const service = makeService(repo);
 
     const summary = await service.getDashboardSummary(BUSINESS_ID);
-    assert.strictEqual(summary.todaysSales, 0);
-    assert.strictEqual(summary.todaysExpenses, 0);
-    assert.strictEqual(summary.paymentsReceived, 0);
-    assert.strictEqual(summary.newCredit, 0);
-    assert.strictEqual(summary.totalOutstanding, 0);
+    assert.strictEqual(summary.todaysSales, '0');
+    assert.strictEqual(summary.todaysExpenses, '0');
+    assert.strictEqual(summary.paymentsReceived, '0');
+    assert.strictEqual(summary.newCredit, '0');
+    assert.strictEqual(summary.totalOutstanding, '0');
     assert.strictEqual(summary.recentTransactions.length, 0);
     assert.ok(!('customerCount' in summary));
   });
@@ -291,7 +295,7 @@ describe('dashboard service', () => {
       [...expectedKeys].sort(),
       'dashboard response must have exactly the original keys'
     );
-    assert.strictEqual(summary.paymentsReceived, 50);
+    assert.strictEqual(summary.paymentsReceived, '50');
     assert.strictEqual(typeof summary.businessName, 'string');
     assert.ok(Array.isArray(summary.recentTransactions));
   });
@@ -305,10 +309,10 @@ describe('dashboard service', () => {
     const service = makeService(repo);
 
     const summary = await service.getDashboardSummary(BUSINESS_ID);
-    assert.strictEqual(summary.todaysSales, 10);
-    assert.strictEqual(summary.todaysExpenses, 20);
-    assert.strictEqual(summary.paymentsReceived, 30);
-    assert.strictEqual(summary.newCredit, 40);
+    assert.strictEqual(summary.todaysSales, '10');
+    assert.strictEqual(summary.todaysExpenses, '20');
+    assert.strictEqual(summary.paymentsReceived, '30');
+    assert.strictEqual(summary.newCredit, '40');
   });
 });
 
@@ -316,6 +320,34 @@ describe('dashboard service', () => {
 const LOCAL_MIDNIGHT = new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate());
 
 describe('dashboard service - date boundaries', () => {
+  it('uses 18:30 UTC as the Asia/Kolkata midnight boundary', () => {
+    const boundary = getIndiaTodayBoundary(new Date('2026-06-15T12:00:00.000Z'));
+    assert.strictEqual(boundary.toISOString(), '2026-06-14T18:30:00.000Z');
+  });
+
+  it('builds the next-day boundary at month, year and millisecond transitions', () => {
+    assert.strictEqual(
+      getIndiaTomorrowBoundary(new Date('2026-01-31T12:00:00.000Z')).toISOString(),
+      '2026-01-31T18:30:00.000Z'
+    );
+    assert.strictEqual(
+      getIndiaTomorrowBoundary(new Date('2026-12-31T12:00:00.000Z')).toISOString(),
+      '2026-12-31T18:30:00.000Z'
+    );
+  });
+
+  it('excludes a future-dated transaction from today totals', async () => {
+    const repo = new InMemoryDashboardRepository();
+    const end = getIndiaTomorrowBoundary(NOW);
+    repo.transactions.push(
+      makeTransaction('future', 'SALE', 500, new Date(end.getTime()))
+    );
+    const service = makeService(repo);
+
+    const summary = await service.getDashboardSummary(BUSINESS_ID);
+    assert.strictEqual(summary.todaysSales, '0');
+  });
+
   it('includes a transaction exactly at local midnight', async () => {
     const repo = new InMemoryDashboardRepository();
     repo.transactions.push(
@@ -324,7 +356,7 @@ describe('dashboard service - date boundaries', () => {
     const service = makeService(repo);
 
     const summary = await service.getDashboardSummary(BUSINESS_ID);
-    assert.strictEqual(summary.todaysSales, 100, 'midnight is included (>= startOfToday)');
+    assert.strictEqual(summary.todaysSales, '100', 'midnight is included (>= startOfToday)');
   });
 
   it('excludes a transaction one millisecond before local midnight', async () => {
@@ -335,7 +367,7 @@ describe('dashboard service - date boundaries', () => {
     const service = makeService(repo);
 
     const summary = await service.getDashboardSummary(BUSINESS_ID);
-    assert.strictEqual(summary.todaysSales, 0, 'just-before-midnight is excluded');
+    assert.strictEqual(summary.todaysSales, '0', 'just-before-midnight is excluded');
   });
 
   it('excludes all previous-day transaction types from today totals', async () => {
@@ -348,10 +380,10 @@ describe('dashboard service - date boundaries', () => {
     const service = makeService(repo);
 
     const summary = await service.getDashboardSummary(BUSINESS_ID);
-    assert.strictEqual(summary.todaysSales, 0);
-    assert.strictEqual(summary.todaysExpenses, 0);
-    assert.strictEqual(summary.paymentsReceived, 0);
-    assert.strictEqual(summary.newCredit, 0);
+    assert.strictEqual(summary.todaysSales, '0');
+    assert.strictEqual(summary.todaysExpenses, '0');
+    assert.strictEqual(summary.paymentsReceived, '0');
+    assert.strictEqual(summary.newCredit, '0');
   });
 });
 
@@ -369,10 +401,10 @@ describe('dashboard service - transaction type isolation', () => {
     const summary = await makeService(repo).getDashboardSummary(BUSINESS_ID);
 
     assert.deepStrictEqual(zeroToday(summary), {
-      sales: 100,
-      expenses: 0,
-      payments: 0,
-      credit: 0,
+      sales: '100',
+      expenses: '0',
+      payments: '0',
+      credit: '0',
     });
   });
 
@@ -382,10 +414,10 @@ describe('dashboard service - transaction type isolation', () => {
     const summary = await makeService(repo).getDashboardSummary(BUSINESS_ID);
 
     assert.deepStrictEqual(zeroToday(summary), {
-      sales: 0,
-      expenses: 100,
-      payments: 0,
-      credit: 0,
+      sales: '0',
+      expenses: '100',
+      payments: '0',
+      credit: '0',
     });
   });
 
@@ -395,10 +427,10 @@ describe('dashboard service - transaction type isolation', () => {
     const summary = await makeService(repo).getDashboardSummary(BUSINESS_ID);
 
     assert.deepStrictEqual(zeroToday(summary), {
-      sales: 0,
-      expenses: 0,
-      payments: 100,
-      credit: 0,
+      sales: '0',
+      expenses: '0',
+      payments: '100',
+      credit: '0',
     });
   });
 
@@ -408,10 +440,10 @@ describe('dashboard service - transaction type isolation', () => {
     const summary = await makeService(repo).getDashboardSummary(BUSINESS_ID);
 
     assert.deepStrictEqual(zeroToday(summary), {
-      sales: 0,
-      expenses: 0,
-      payments: 0,
-      credit: 100,
+      sales: '0',
+      expenses: '0',
+      payments: '0',
+      credit: '100',
     });
   });
 
@@ -426,7 +458,7 @@ describe('dashboard service - transaction type isolation', () => {
     });
     const summary = await makeService(repo).getDashboardSummary(BUSINESS_ID);
 
-    assert.strictEqual(summary.totalOutstanding, 0);
+    assert.strictEqual(summary.totalOutstanding, '0');
   });
 
   it('credit SALE contributes to totalOutstanding', async () => {
@@ -440,7 +472,7 @@ describe('dashboard service - transaction type isolation', () => {
     });
     const summary = await makeService(repo).getDashboardSummary(BUSINESS_ID);
 
-    assert.strictEqual(summary.totalOutstanding, 1000);
+    assert.strictEqual(summary.totalOutstanding, '1000');
   });
 });
 
@@ -463,7 +495,7 @@ describe('dashboard service - outstanding edge cases', () => {
     });
     const summary = await makeService(repo).getDashboardSummary(BUSINESS_ID);
 
-    assert.strictEqual(summary.totalOutstanding, 550, '(500-200) + (300-50)');
+    assert.strictEqual(summary.totalOutstanding, '550', '(500-200) + (300-50)');
   });
 
   it('a customer with no transactions contributes zero', async () => {
@@ -475,7 +507,7 @@ describe('dashboard service - outstanding edge cases', () => {
     });
     const summary = await makeService(repo).getDashboardSummary(BUSINESS_ID);
 
-    assert.strictEqual(summary.totalOutstanding, 250);
+    assert.strictEqual(summary.totalOutstanding, '250');
   });
 
   it('an overpaid customer preserves the negative outstanding balance', async () => {
@@ -489,7 +521,7 @@ describe('dashboard service - outstanding edge cases', () => {
     });
     const summary = await makeService(repo).getDashboardSummary(BUSINESS_ID);
 
-    assert.strictEqual(summary.totalOutstanding, -200, 'negative balances are not floored at zero');
+    assert.strictEqual(summary.totalOutstanding, '-200', 'negative balances are not floored at zero');
   });
 });
 
@@ -649,10 +681,10 @@ describe('dashboard service - Decimal integration', () => {
     const service = makeService(repo);
 
     const summary = await service.getDashboardSummary(BUSINESS_ID);
-    assert.strictEqual(summary.todaysSales, 125.75);
-    assert.strictEqual(summary.todaysExpenses, 10.75);
-    assert.strictEqual(summary.paymentsReceived, 5.5);
-    assert.strictEqual(summary.newCredit, 200.25);
+    assert.strictEqual(summary.todaysSales, '125.75');
+    assert.strictEqual(summary.todaysExpenses, '10.75');
+    assert.strictEqual(summary.paymentsReceived, '5.50');
+    assert.strictEqual(summary.newCredit, '200.25');
   });
 
   it('totalOutstanding across multiple customers preserves fractional precision', async () => {
@@ -674,7 +706,7 @@ describe('dashboard service - Decimal integration', () => {
     const service = makeService(repo);
 
     const summary = await service.getDashboardSummary(BUSINESS_ID);
-    assert.strictEqual(summary.totalOutstanding, 530.5);
+    assert.strictEqual(summary.totalOutstanding, '530.50');
   });
 
   it('response monetary values are numbers, not Decimal objects or concatenated strings', async () => {
@@ -685,9 +717,9 @@ describe('dashboard service - Decimal integration', () => {
 
     const summary = await service.getDashboardSummary(BUSINESS_ID);
     for (const key of ['todaysSales', 'todaysExpenses', 'paymentsReceived', 'newCredit', 'totalOutstanding'] as const) {
-      assert.strictEqual(typeof summary[key], 'number', `${key} must be a number`);
+      assert.strictEqual(typeof summary[key], 'string', `${key} must be a decimal string`);
     }
-    assert.strictEqual(summary.todaysSales, 100.5);
+    assert.strictEqual(summary.todaysSales, '100.50');
   });
 
   it('integer-based dashboard behavior remains correct', async () => {
@@ -701,9 +733,9 @@ describe('dashboard service - Decimal integration', () => {
     const service = makeService(repo);
 
     const summary = await service.getDashboardSummary(BUSINESS_ID);
-    assert.strictEqual(summary.todaysSales, 100);
-    assert.strictEqual(summary.paymentsReceived, 50);
-    assert.strictEqual(summary.totalOutstanding, 500);
+    assert.strictEqual(summary.todaysSales, '100');
+    assert.strictEqual(summary.paymentsReceived, '50');
+    assert.strictEqual(summary.totalOutstanding, '500');
   });
 });
 
@@ -734,8 +766,8 @@ describe('dashboard service - multi-tenant scoping', () => {
 
     const summary = await service.getDashboardSummary(BUSINESS_ID);
 
-    assert.strictEqual(summary.todaysSales, 100.5);
-    assert.strictEqual(summary.totalOutstanding, 200.25);
+    assert.strictEqual(summary.todaysSales, '100.50');
+    assert.strictEqual(summary.totalOutstanding, '200.25');
     assert.strictEqual(summary.recentTransactions.length, 1);
     assert.strictEqual(summary.recentTransactions[0].id, 'own');
   });
@@ -755,8 +787,8 @@ describe('dashboard service - multi-tenant scoping', () => {
 
     const summary = await service.getDashboardSummary(BUSINESS_ID);
 
-    assert.strictEqual(summary.todaysSales, 100.5);
-    assert.strictEqual(summary.totalOutstanding, 500);
+    assert.strictEqual(summary.todaysSales, '100.50');
+    assert.strictEqual(summary.totalOutstanding, '500');
     assert.strictEqual(summary.recentTransactions.length, 1);
     assert.strictEqual(summary.recentTransactions[0].id, 'active');
   });
@@ -773,10 +805,10 @@ describe('dashboard service - multi-tenant scoping', () => {
     const own = await service.getDashboardSummary(BUSINESS_ID);
     const other = await service.getDashboardSummary(OTHER_BUSINESS_ID);
 
-    assert.strictEqual(own.todaysSales, 10.5);
+    assert.strictEqual(own.todaysSales, '10.50');
     assert.strictEqual(own.recentTransactions.length, 1);
     assert.strictEqual(own.recentTransactions[0].id, 'own');
-    assert.strictEqual(other.todaysSales, 20.25);
+    assert.strictEqual(other.todaysSales, '20.25');
     assert.strictEqual(other.recentTransactions.length, 1);
     assert.strictEqual(other.recentTransactions[0].id, 'other');
     assert.deepStrictEqual(repo.businessReads, [BUSINESS_ID, BUSINESS_ID, OTHER_BUSINESS_ID, OTHER_BUSINESS_ID]);

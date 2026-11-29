@@ -501,6 +501,7 @@ export function createPreviewService(store: PreviewStore, options: PreviewServic
         amount: claimed.amount as number,
         type: claimed.type as TransactionType,
         description: claimed.description,
+        idempotencyKey: `preview:${claimed.id}`,
       });
 
       // Confirm only after the commit succeeds.

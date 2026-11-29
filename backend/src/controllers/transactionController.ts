@@ -12,6 +12,7 @@ import {
 } from '../services/ledger/transactionService.js';
 import { HttpError, requireAuth } from '../middleware/authenticate.js';
 import { logger } from '../utils/logger.js';
+import { getIndiaTodayBoundary, getIndiaTomorrowBoundary } from '../services/dashboard/dashboardService.js';
 
 export type TransactionControllerServices = {
   createTransaction: typeof createTransaction;
@@ -78,9 +79,11 @@ export function createTransactionController(
 
       if (intent === 'GET_TODAY_TRANSACTIONS') {
         const transactions = await services.getTransactionsForUser(businessId);
+        const startOfToday = getIndiaTodayBoundary(new Date());
+        const endOfToday = getIndiaTomorrowBoundary(new Date());
         const today = transactions.filter((transaction) => {
-          const date = new Date(transaction.createdAt);
-          return date.toDateString() === new Date().toDateString();
+          const date = new Date(transaction.occurredAt);
+          return date >= startOfToday && date < endOfToday;
         });
         return res.json({ ok: true, data: today, responseText: 'Aaj ke transactions dikha diye gaye hain.' });
       }
@@ -118,7 +121,7 @@ export function createTransactionController(
         createdByUserId: userId,
         customerId: customerId ? String(customerId).trim() : undefined,
         customerName: customerName ? String(customerName).trim() : undefined,
-        amount: Number(amount),
+        amount,
         type: resolvedType,
         description: description ? String(description) : 'Ledger update',
         saleMode: saleMode ?? undefined,

@@ -58,7 +58,7 @@ app.use(
     allowedHeaders: ['Content-Type', 'Authorization', 'x-business-id', 'Idempotency-Key'],
   })
 );
-app.use(express.json());
+app.use(express.json({ limit: '100kb' }));
 app.use('/api', csrfProtection);
 
 app.get('/', (_req, res) => {

@@ -201,7 +201,10 @@ describe('PrismaTransactionRepository - multi-tenant schema', () => {
       businessId: BUSINESS_ID,
       status: 'ACTIVE',
     });
-    assert.deepStrictEqual(calls.transactionFindMany[0].orderBy, { createdAt: 'desc' });
+    assert.deepStrictEqual(calls.transactionFindMany[0].orderBy, [
+      { occurredAt: 'desc' },
+      { id: 'desc' },
+    ]);
     assert.deepStrictEqual(calls.transactionFindMany[0].include, { customer: true });
   });
 
@@ -249,7 +252,10 @@ describe('PrismaTransactionRepository - multi-tenant schema', () => {
     });
     assert.strictEqual(calls.transactionFindMany[0].skip, 14);
     assert.strictEqual(calls.transactionFindMany[0].take, 7);
-    assert.deepStrictEqual(calls.transactionFindMany[0].orderBy, { createdAt: 'desc' });
+    assert.deepStrictEqual(calls.transactionFindMany[0].orderBy, [
+      { occurredAt: 'desc' },
+      { id: 'desc' },
+    ]);
     assert.deepStrictEqual(calls.transactionCount[0].where, calls.transactionFindMany[0].where);
   });
 
@@ -274,7 +280,7 @@ describe('PrismaTransactionRepository - multi-tenant schema', () => {
       status: 'ACTIVE',
       type: 'CREDIT',
       customerId: CUSTOMER_ID,
-      createdAt: { gte: from, lte: to },
+      occurredAt: { gte: from, lte: to },
     });
   });
 

@@ -5,6 +5,7 @@ import {
   calculateOutstandingAmount,
   formatCurrency,
   toCurrencyText,
+  toDecimalString,
 } from '../../utils/ledger.js';
 
 const d = (value: string | number) => new Prisma.Decimal(value);
@@ -145,6 +146,13 @@ describe('ledger utility - calculateOutstandingAmount', () => {
     ]);
     assert.strictEqual(result.toFixed(2), '0.03');
     assert.strictEqual(result.toNumber(), 0.03);
+  });
+});
+
+describe('ledger utility - exact API decimal strings', () => {
+  it('preserves two decimal places without converting through JavaScript numbers', () => {
+    assert.strictEqual(toDecimalString(d('999999999999.99')), '999999999999.99');
+    assert.strictEqual(toDecimalString(d('99.50')), '99.50');
   });
 });
 

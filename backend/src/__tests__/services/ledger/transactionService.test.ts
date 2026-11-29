@@ -288,7 +288,7 @@ describe('transaction service - creation', () => {
     });
 
     assert.strictEqual(result.transaction.type, 'CREDIT');
-    assert.strictEqual(result.outstandingBalance, 450);
+    assert.strictEqual(result.outstandingBalance, '450');
   });
 
   it('PAYMENT decreases outstanding', async () => {
@@ -305,7 +305,7 @@ describe('transaction service - creation', () => {
       paymentMethod: 'CASH',
     });
 
-    assert.strictEqual(result.outstandingBalance, -200);
+    assert.strictEqual(result.outstandingBalance, '-200');
   });
 
   it('cash SALE and EXPENSE do not affect outstanding', async () => {
@@ -333,7 +333,7 @@ describe('transaction service - creation', () => {
       });
       assert.strictEqual(
         result.outstandingBalance,
-        0,
+        '0',
         `${testCase.type} must not affect outstanding`
       );
     }
@@ -352,7 +352,7 @@ describe('transaction service - creation', () => {
       type: 'SALE',
       saleMode: 'CREDIT',
     });
-    assert.strictEqual(creditSale.outstandingBalance, 1000);
+    assert.strictEqual(creditSale.outstandingBalance, '1000');
 
     const cashSale = await service.createTransaction({
       businessId: BUSINESS_ID,
@@ -363,7 +363,7 @@ describe('transaction service - creation', () => {
       saleMode: 'CASH',
       paymentMethod: 'CASH',
     });
-    assert.strictEqual(cashSale.outstandingBalance, 1000);
+    assert.strictEqual(cashSale.outstandingBalance, '1000');
   });
 
   it('CREDIT 450.75 followed by PAYMENT 100.50 leaves 350.25 outstanding', async () => {
@@ -378,7 +378,7 @@ describe('transaction service - creation', () => {
       amount: 450.75,
       type: 'CREDIT',
     });
-    assert.strictEqual(credit.outstandingBalance, 450.75);
+    assert.strictEqual(credit.outstandingBalance, '450.75');
 
     const payment = await service.createTransaction({
       businessId: BUSINESS_ID,
@@ -388,7 +388,7 @@ describe('transaction service - creation', () => {
       type: 'PAYMENT',
       paymentMethod: 'CASH',
     });
-    assert.strictEqual(payment.outstandingBalance, 350.25);
+    assert.strictEqual(payment.outstandingBalance, '350.25');
   });
 
   it('OPENING_BALANCE INCREASE raises the customer outstanding balance', async () => {
@@ -405,7 +405,7 @@ describe('transaction service - creation', () => {
       openingDirection: 'INCREASE',
     });
     assert.strictEqual(result.transaction.type, 'OPENING_BALANCE');
-    assert.strictEqual(result.outstandingBalance, 500);
+    assert.strictEqual(result.outstandingBalance, '500');
   });
 
   it('OPENING_BALANCE DECREASE lowers the customer outstanding balance', async () => {
@@ -421,7 +421,7 @@ describe('transaction service - creation', () => {
       type: 'OPENING_BALANCE',
       openingDirection: 'DECREASE',
     });
-    assert.strictEqual(result.outstandingBalance, -500);
+    assert.strictEqual(result.outstandingBalance, '-500');
   });
 
   it('rejects OPENING_BALANCE without a customer', async () => {
@@ -459,7 +459,7 @@ describe('transaction service - creation', () => {
       amount: 200,
       type: 'CREDIT',
     });
-    assert.strictEqual(credit.outstandingBalance, 200);
+    assert.strictEqual(credit.outstandingBalance, '200');
 
     const saleReturn = await service.createTransaction({
       businessId: BUSINESS_ID,
@@ -468,7 +468,7 @@ describe('transaction service - creation', () => {
       amount: 50,
       type: 'SALE_RETURN',
     });
-    assert.strictEqual(saleReturn.outstandingBalance, 150);
+    assert.strictEqual(saleReturn.outstandingBalance, '150');
   });
 
   it('REFUND increases the customer outstanding balance', async () => {
@@ -483,7 +483,7 @@ describe('transaction service - creation', () => {
       amount: 200,
       type: 'CREDIT',
     });
-    assert.strictEqual(credit.outstandingBalance, 200);
+    assert.strictEqual(credit.outstandingBalance, '200');
 
     const refund = await service.createTransaction({
       businessId: BUSINESS_ID,
@@ -492,7 +492,7 @@ describe('transaction service - creation', () => {
       amount: 50,
       type: 'REFUND',
     });
-    assert.strictEqual(refund.outstandingBalance, 250);
+    assert.strictEqual(refund.outstandingBalance, '250');
   });
 
   it('rejects SALE_RETURN without a customer', async () => {
@@ -628,7 +628,7 @@ describe('transaction service - creation', () => {
       type: 'CREDIT',
     });
 
-    assert.strictEqual(result.outstandingBalance, 450.75);
+    assert.strictEqual(result.outstandingBalance, '450.75');
   });
 
   it('unsupported amount precision is rejected', async () => {
@@ -711,7 +711,7 @@ describe('transaction service - creation', () => {
     assert.strictEqual(repo.createCalls[0].saleMode, 'CASH');
     assert.strictEqual(repo.createCalls[0].paymentMethod, 'CASH');
     assert.strictEqual(result.customer, null);
-    assert.strictEqual(result.outstandingBalance, 0);
+    assert.strictEqual(result.outstandingBalance, '0');
   });
 
   it('cash SALE requires a payment method', async () => {
@@ -1028,7 +1028,7 @@ describe('transaction service - business-scoped reads', () => {
     assert.strictEqual(list.length, 1);
     assert.strictEqual(list[0].id, 'own');
     assert.strictEqual(typeof list[0].formattedAmount, 'string');
-    assert.strictEqual(list[0].formattedAmount, '₹101');
+    assert.strictEqual(list[0].formattedAmount, '₹100.50');
   });
 
   it('detail lookup is business-scoped and can retrieve a VOIDED transaction', async () => {
@@ -1041,7 +1041,7 @@ describe('transaction service - business-scoped reads', () => {
 
     const detail = await service.getTransactionById(BUSINESS_ID, 'own');
     assert.ok(detail);
-    assert.strictEqual(detail.formattedAmount, '₹450');
+    assert.strictEqual(detail.formattedAmount, '₹450.25');
 
     const voided = await service.getTransactionById(BUSINESS_ID, 'voided');
     assert.ok(voided, 'VOIDED detail remains available for audit');
@@ -1127,8 +1127,8 @@ describe('transaction service - business-scoped reads', () => {
     const balance = await service.getCustomerBalanceForName(BUSINESS_ID, 'Raju');
 
     assert.ok(balance);
-    assert.strictEqual(balance.outstandingBalance, 85.35);
-    assert.strictEqual(typeof balance.outstandingBalance, 'number');
+    assert.strictEqual(balance.outstandingBalance, '85.35');
+    assert.strictEqual(typeof balance.outstandingBalance, 'string');
     assert.strictEqual(balance.balanceText, '₹85.35');
     assert.strictEqual(calls.getCustomerByName[0].businessId, BUSINESS_ID);
     assert.strictEqual(await service.getCustomerBalanceForName(OTHER_BUSINESS_ID, 'Raju'), null);
@@ -1149,8 +1149,8 @@ describe('transaction service - outstanding and errors', () => {
 
     const total = await service.getTotalOutstandingForUser(BUSINESS_ID);
 
-    assert.strictEqual(total.totalOutstanding, 265.9);
-    assert.strictEqual(total.totalOutstandingText, '₹265.9');
+    assert.strictEqual(total.totalOutstanding, '265.90');
+    assert.strictEqual(total.totalOutstandingText, '₹265.90');
   });
 
   it('VOIDED transactions do not contribute to outstanding', async () => {
@@ -1161,7 +1161,7 @@ describe('transaction service - outstanding and errors', () => {
     const service = createTransactionService(repo, gateway);
 
     const total = await service.getTotalOutstandingForUser(BUSINESS_ID);
-    assert.strictEqual(total.totalOutstanding, 500);
+    assert.strictEqual(total.totalOutstanding, '500');
   });
 
   it('soft-deleted customers do not contribute to total outstanding', async () => {
@@ -1184,7 +1184,7 @@ describe('transaction service - outstanding and errors', () => {
 
     const total = await service.getTotalOutstandingForUser(BUSINESS_ID);
 
-    assert.strictEqual(total.totalOutstanding, 500);
+    assert.strictEqual(total.totalOutstanding, '500');
     assert.strictEqual(repo.rows.length, 2, 'historical rows are preserved');
   });
 
@@ -1239,7 +1239,7 @@ describe('transaction service - outstanding and errors', () => {
 
     const total = await service.getTotalOutstandingForUser(BUSINESS_ID);
 
-    assert.strictEqual(total.totalOutstanding, 1260);
+    assert.strictEqual(total.totalOutstanding, '1260');
     assert.strictEqual(total.totalOutstandingText, '₹1,260');
   });
 
@@ -1250,7 +1250,7 @@ describe('transaction service - outstanding and errors', () => {
     const { gateway } = makeGateway(repo);
     const service = createTransactionService(repo, gateway);
 
-    assert.strictEqual((await service.getTotalOutstandingForUser(BUSINESS_ID)).totalOutstanding, 300);
+    assert.strictEqual((await service.getTotalOutstandingForUser(BUSINESS_ID)).totalOutstanding, '300');
   });
 
   it('repository errors propagate through the service', async () => {
@@ -1293,11 +1293,11 @@ describe('transaction service - outstanding and errors', () => {
 
     const balance = await service.getCustomerBalanceForName(BUSINESS_ID, 'Raju');
     assert.ok(balance);
-    assert.strictEqual(typeof balance.outstandingBalance, 'number');
+    assert.strictEqual(typeof balance.outstandingBalance, 'string');
     assert.strictEqual(typeof balance.balanceText, 'string');
 
     const total = await service.getTotalOutstandingForUser(BUSINESS_ID);
-    assert.strictEqual(typeof total.totalOutstanding, 'number');
+    assert.strictEqual(typeof total.totalOutstanding, 'string');
     assert.strictEqual(typeof total.totalOutstandingText, 'string');
   });
 });

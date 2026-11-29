@@ -3,7 +3,7 @@ import {
   type CustomerRepository,
   type UpdateCustomerData,
 } from '../../repositories/customerRepository.js';
-import { calculateOutstandingAmount, toDisplayNumber } from '../../utils/ledger.js';
+import { calculateOutstandingAmount, toDecimalString } from '../../utils/ledger.js';
 
 export type UpdateCustomerInput = {
   name?: string;
@@ -31,18 +31,13 @@ export function createCustomerService(repository: CustomerRepository) {
       throw new Error('Customer name is required.');
     }
 
-    const existing = await repository.findByNameForDuplicateCheck(businessId, normalizedName);
-
-    if (existing) {
-      return existing;
-    }
-
-    return repository.create({
+    const result = await repository.createIfNotExistsByName({
       businessId,
       createdByUserId,
       name: normalizedName,
       phone: phone ?? null,
     });
+    return result.customer;
   }
 
   async function resolveCustomerForVoice(businessId: string, customerName: string) {
@@ -155,7 +150,7 @@ export function createCustomerService(repository: CustomerRepository) {
       name: customer.name,
       phone: customer.phone,
       createdAt: customer.createdAt,
-      outstandingBalance: toDisplayNumber(calculateOutstandingAmount(customer.transactions)),
+      outstandingBalance: toDecimalString(calculateOutstandingAmount(customer.transactions)),
       transactionCount: customer.transactions.length,
     }));
   }
@@ -169,7 +164,7 @@ export function createCustomerService(repository: CustomerRepository) {
 
     return {
       ...customer,
-      outstandingBalance: toDisplayNumber(calculateOutstandingAmount(customer.transactions)),
+      outstandingBalance: toDecimalString(calculateOutstandingAmount(customer.transactions)),
     };
   }
 
@@ -182,7 +177,7 @@ export function createCustomerService(repository: CustomerRepository) {
 
     return {
       ...customer,
-      outstandingBalance: toDisplayNumber(calculateOutstandingAmount(customer.transactions)),
+      outstandingBalance: toDecimalString(calculateOutstandingAmount(customer.transactions)),
     };
   }
 
@@ -195,7 +190,7 @@ export function createCustomerService(repository: CustomerRepository) {
 
     return {
       ...customer,
-      outstandingBalance: toDisplayNumber(calculateOutstandingAmount(customer.transactions)),
+      outstandingBalance: toDecimalString(calculateOutstandingAmount(customer.transactions)),
     };
   }
 

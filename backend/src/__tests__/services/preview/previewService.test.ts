@@ -206,6 +206,7 @@ describe('preview service', () => {
       amount: 500,
       type: 'CREDIT',
       description: 'Udhaar',
+      idempotencyKey: `preview:${preview.id}`,
     });
     if (result.ok) assert.strictEqual(result.preview.state, 'confirmed');
   });

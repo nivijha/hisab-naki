@@ -1,18 +1,18 @@
 import { Prisma } from '@prisma/client';
 import type { TransactionWithCustomer, TransactionRepository } from '../../repositories/transactionRepository.js';
 import { PrismaTransactionRepository } from '../../repositories/transactionRepository.js';
-import { calculateOutstandingAmount, toDisplayNumber } from '../../utils/ledger.js';
+import { calculateOutstandingAmount, toDecimalString } from '../../utils/ledger.js';
 import { createPrismaBusinessNameResolver } from './businessService.js';
 
 const DEFAULT_FALLBACK_BUSINESS_NAME = 'My Business';
 
 export type DashboardSummary = {
   businessName: string;
-  todaysSales: number;
-  todaysExpenses: number;
-  paymentsReceived: number;
-  newCredit: number;
-  totalOutstanding: number;
+  todaysSales: string;
+  todaysExpenses: string;
+  paymentsReceived: string;
+  newCredit: string;
+  totalOutstanding: string;
   recentTransactions: TransactionWithCustomer[];
 };
 
@@ -22,6 +22,23 @@ export type DashboardServiceDependencies = {
   now?: () => Date;
   fallbackBusinessName?: string;
 };
+
+export function getIndiaTodayBoundary(current: Date): Date {
+  const indiaParts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(current);
+  const value = (type: string) =>
+    Number(indiaParts.find((part) => part.type === type)?.value);
+  return new Date(Date.UTC(value('year'), value('month') - 1, value('day'), 0, 0, 0, 0) - 5.5 * 60 * 60 * 1000);
+}
+
+export function getIndiaTomorrowBoundary(current: Date): Date {
+  const start = getIndiaTodayBoundary(current);
+  return new Date(start.getTime() + 24 * 60 * 60 * 1000);
+}
 
 function resolveFallbackName(): string {
   const configured = process.env.DASHBOARD_BUSINESS_NAME;
@@ -38,13 +55,16 @@ export function createDashboardService(dependencies: DashboardServiceDependencie
 
   async function getDashboardSummary(businessId: string): Promise<DashboardSummary> {
     const current = now();
-    const startOfToday = new Date(current.getFullYear(), current.getMonth(), current.getDate());
+    const startOfToday = getIndiaTodayBoundary(current);
+    const endOfToday = getIndiaTomorrowBoundary(current);
 
     const transactions = await repository.listForBusiness(businessId);
     const customerGroups = await repository.listCustomerTransactionGroups(businessId);
 
     const todayTransactions = transactions.filter(
-      (transaction) => transaction.createdAt >= startOfToday
+      (transaction) =>
+        transaction.occurredAt >= startOfToday &&
+        transaction.occurredAt < endOfToday
     );
 
     const sumByType = (type: 'SALE' | 'EXPENSE' | 'PAYMENT' | 'CREDIT') =>
@@ -66,11 +86,11 @@ export function createDashboardService(dependencies: DashboardServiceDependencie
 
     return {
       businessName,
-      todaysSales: toDisplayNumber(sumByType('SALE')),
-      todaysExpenses: toDisplayNumber(sumByType('EXPENSE')),
-      paymentsReceived: toDisplayNumber(sumByType('PAYMENT')),
-      newCredit: toDisplayNumber(sumByType('CREDIT')),
-      totalOutstanding: toDisplayNumber(totalOutstanding),
+      todaysSales: toDecimalString(sumByType('SALE')),
+      todaysExpenses: toDecimalString(sumByType('EXPENSE')),
+      paymentsReceived: toDecimalString(sumByType('PAYMENT')),
+      newCredit: toDecimalString(sumByType('CREDIT')),
+      totalOutstanding: toDecimalString(totalOutstanding),
       recentTransactions: transactions.slice(0, 5),
     };
   }

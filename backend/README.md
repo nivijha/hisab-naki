@@ -141,17 +141,17 @@ Notes: requires `user.phoneVerifiedAt` (set by `POST /api/auth/register/verify`)
   "ok": true,
   "data": {
     "businessName": "Raju General Store",
-    "todaysSales": 450.75,
-    "todaysExpenses": 0,
-    "paymentsReceived": 100.50,
-    "newCredit": 0,
-    "totalOutstanding": 350.25,
+    "todaysSales": "450.75",
+    "todaysExpenses": "0",
+    "paymentsReceived": "100.50",
+    "newCredit": "0",
+    "totalOutstanding": "350.25",
     "recentTransactions": [ { "id": "tx_1", "type": "CREDIT", "amount": "450.75", "...": "full Transaction fields" } ]
   }
 }
 ```
 
-All totals are Decimal-based; "today" uses the server-local current date and only ACTIVE transactions of the selected business.
+All totals are Prisma `Decimal` values during calculation. API body amounts may be numbers or decimal strings, and authoritative writes normalize to two decimal places without JavaScript floating-point arithmetic. Calculated API balances and dashboard totals are serialized as decimal strings to avoid JavaScript precision loss. "today" uses the Asia/Kolkata `[start, next-midnight)` interval and filters by `occurredAt`, not `createdAt`, for ACTIVE transactions of the selected business.
 
 ### Customers
 
@@ -205,6 +205,8 @@ Response: `201 { "ok": true, "data": { "transaction": { "id": "...", "type": "CR
 
 Follow with `{ "type": "PAYMENT", "customerName": "Raju", "amount": 100.50, "paymentMethod": "CASH" }` → outstanding `350.25`.
 
+Overpayments are currently preserved as negative outstanding balances (for example, ₹300 payment against ₹100 outstanding results in `-₹200`), representing a customer advance/credit. The explicit overpayment rule must not be changed without product approval.
+
 Idempotency: `idempotencyKey` (1–200 chars) is business-scoped. Replaying the same key with the same payload returns the original transaction (`created: false` semantics via `IdempotentCreateResult`); a different payload returns `409`. The unique index `Transaction_businessId_idempotencyKey_key` (migration `20261123120000_transaction_idempotency_unique`) enforces this at the DB level; the service also takes an advisory lock per (business, key).
 
 Read intents are side-effect free: `GET_BALANCE` (with `customerName`) returns `{ ok: true, data: { customerName, outstandingBalance, balanceText } }`, `GET_TOTAL_OUTSTANDING` returns `{ ok: true, data: { totalOutstanding, totalOutstandingText } }`, `GET_TODAY_TRANSACTIONS` and `GET_CUSTOMER_TRANSACTIONS` return transaction arrays.
@@ -218,6 +220,10 @@ Read intents are side-effect free: `GET_BALANCE` (with `customerName`) returns `
 | `GET /api/preview/:id` | Bearer + `x-business-id` | – | `200 { ok: true, data: TransactionPreview }` | `404` INVALID_PREVIEW, `410` EXPIRED |
 | `POST /api/preview/:id/cancel` | Bearer + `x-business-id` | – | `200 { ok: true, data: TransactionPreview }` (state → `cancelled`) | `409` NOT_CANCELLABLE, `410` EXPIRED, `404` |
 | `POST /api/preview/:id/confirm` | Bearer + `x-business-id` | – | `200 { ok: true, data: TransactionPreview, result: { transaction, customer, outstandingBalance } }` (state → `confirmed`) | `400` LOW_CONFIDENCE/MISSING_FIELDS/READ_ONLY_INTENT/NOT_READY, `404` INVALID_PREVIEW, `409` ALREADY_CONFIRMED/CANCELLED/CONTEXT_MISMATCH, `410` EXPIRED, `500` COMMIT_FAILED |
+
+Preview confirmations use `preview:<previewId>` as the transaction idempotency key, so a replay/uncertain commit is reconciled against the original database row.
+
+**Deployment limitation:** preview storage is currently process-local and in-memory. Restarts lose previews, and separate application instances do not share preview state. This is a documented reliability limitation, not silently durable behavior. A database-backed preview store with atomic claiming/expiry should be coordinated with the database migration owner before horizontal or restart-safe deployment.
 
 `ParsedIntent`: `{ intent: "ADD_CREDIT" | "RECORD_PAYMENT" | "ADD_SALE" | "ADD_EXPENSE" | "GET_BALANCE" | "GET_TOTAL_OUTSTANDING" | "GET_TODAY_TRANSACTIONS" | "GET_CUSTOMER_TRANSACTIONS", customerName?, amount?, description, confidence, missingFields }`.
 

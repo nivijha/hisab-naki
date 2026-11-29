@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 
 const readIntents = [
@@ -77,15 +78,15 @@ export const createTransactionSchema = z
       .optional(),
     customerId: z.string().trim().min(1, 'Customer ID cannot be empty.').nullable().optional(),
     customerName: z.string().trim().min(1, 'Customer name cannot be empty.').nullable().optional(),
-    amount: z
-      .preprocess(
-        (val) => (typeof val === 'string' ? Number(val) : val),
-        z
-          .number()
-          .positive('Amount must be greater than zero.')
-          .refine(hasAtMostTwoDecimals, 'Amount supports at most two decimal places.')
-      )
-      .optional(),
+    amount: z.union([
+      z.string()
+        .trim()
+        .regex(/^\d+(?:\.\d{1,2})?$/, 'Amount must be a positive decimal with at most two decimal places.')
+        .refine((value) => new Prisma.Decimal(value).greaterThan(0), 'Amount must be greater than zero.'),
+      z.number()
+        .positive('Amount must be greater than zero.')
+        .refine(hasAtMostTwoDecimals, 'Amount supports at most two decimal places.')
+    ]).optional(),
     description: z.string().nullable().optional(),
     type: transactionTypeSchema.nullable().optional(),
     saleMode: saleModeSchema.nullable().optional(),
