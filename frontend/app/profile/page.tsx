@@ -7,7 +7,6 @@ import { Button } from '@/components/ui/button';
 import { useAuth } from '@/components/auth/auth-provider';
 import { fetchUserProfile, type UserProfile } from '@/lib/profile-api';
 import { ApiError } from '@/lib/api-client';
-import { DashboardAccessBoundary } from '@/components/auth/dashboard-access-boundary';
 
 export default function ProfilePage() {
   const { logout, clearSelectedBusiness, completeAuthenticatedSession } = useAuth();
@@ -52,10 +51,7 @@ export default function ProfilePage() {
 
   if (loading) {
     return (
-      <DashboardAccessBoundary>
-        <main className="min-h-screen bg-beige text-forest">
-          <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8 py-8">
-            <div className="mx-auto max-w-2xl">
+      <div className="mx-auto max-w-2xl">
               <div className="rounded-xl border border-forest/10 bg-white shadow-soft p-8 text-center">
                 <div className="animate-pulse flex justify-center">
                   <div className="h-8 w-40 bg-beige-light rounded" />
@@ -63,18 +59,12 @@ export default function ProfilePage() {
                 <div className="mt-4 h-4 w-24 bg-beige-light rounded mx-auto" />
                 <div className="mt-2 h-4 w-32 bg-beige-light rounded mx-auto" />
               </div>
-            </div>
           </div>
-        </main>
-      </DashboardAccessBoundary>
     );
   }
 
   if (!profile) {
     return (
-      <DashboardAccessBoundary>
-        <main className="min-h-screen bg-beige text-forest">
-          <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8 py-8">
             <div className="mx-auto max-w-2xl text-center">
               <Card className="bg-forest text-beige">
                 <CardContent className="py-12">
@@ -82,10 +72,7 @@ export default function ProfilePage() {
                   <p className="mt-2 text-beige/80">Please try again or <a href="/login" className="underline hover:text-purple">sign in</a>.</p>
                 </CardContent>
               </Card>
-            </div>
           </div>
-        </main>
-      </DashboardAccessBoundary>
     );
   }
 
@@ -103,10 +90,7 @@ export default function ProfilePage() {
   };
 
   return (
-    <DashboardAccessBoundary>
-      <main className="min-h-screen bg-beige text-forest">
-        <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8 py-8">
-          <div className="mx-auto max-w-2xl">
+    <div className="mx-auto max-w-2xl">
             <header className="mb-8">
               <h1 className="text-3xl font-semibold text-forest">Profile</h1>
               <p className="mt-1 text-muted">Manage your account settings</p>
@@ -198,9 +182,6 @@ export default function ProfilePage() {
                 </dl>
               </CardContent>
             </Card>
-          </div>
         </div>
-      </main>
-    </DashboardAccessBoundary>
   );
 }

@@ -7,7 +7,6 @@ import { ArrowLeft, ArrowRight, Users, CreditCard, TrendingUp, List, Filter } fr
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
-import { DashboardAccessBoundary } from '@/components/auth/dashboard-access-boundary';
 import { useAuth } from '@/components/auth/auth-provider';
 import { apiClient, ApiError } from '@/lib/api-client';
 import { formatInrAmount, readInrAmount } from '@/lib/inr';
@@ -213,8 +212,7 @@ export default function CustomerDetailPage() {
   }), [customerId]);
 
   return (
-    <DashboardAccessBoundary>
-      <div className="mx-auto w-full max-w-[1200px] min-w-0 space-y-5 px-4 py-6 sm:space-y-7 sm:px-6 sm:py-8">
+    <div className="min-w-0 space-y-5 sm:space-y-7">
         <div className="flex min-w-0 flex-col items-start gap-1.5 sm:flex-row sm:items-center sm:gap-4">
           <Link
             href={backHref}
@@ -330,8 +328,7 @@ export default function CustomerDetailPage() {
               </>
             ) : null}
           </CardContent>
-        </ScrollReveal>
-      </div>
-    </DashboardAccessBoundary>
+      </ScrollReveal>
+    </div>
   );
 }
