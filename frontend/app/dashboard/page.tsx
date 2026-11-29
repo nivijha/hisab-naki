@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import Link from 'next/link';
-import { Mic, Clock, TrendingUp, CreditCard, Users, IndianRupee, X, HelpCircle, ArrowRight, Search } from 'lucide-react';
+import { Mic, Clock, TrendingUp, CreditCard, Users, IndianRupee, X, HelpCircle, ArrowRight, Search, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
@@ -82,12 +82,22 @@ const formatDate = (value: string) =>
     timeStyle: 'short',
   });
 
+const formatRecordingTime = (seconds: number) =>
+  `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+
+const VOICE_EXAMPLES = [
+  'Rahul ko 500 rupaye udhaar diye',
+  'Sharma se 200 rupaye mile',
+  '500 ka chawal becha',
+  'Delivery ke 120 rupaye kharch kiye',
+] as const;
+
 const statCards = [
+  { key: 'totalOutstanding', labelKey: 'dashboard.totalOutstanding', icon: <Users className="h-5 w-5" />, color: 'text-forest bg-beige' },
+  { key: 'paymentsReceived', labelKey: 'dashboard.paymentsReceived', icon: <TrendingUp className="h-5 w-5" />, color: 'text-forest-dark bg-forest/5' },
   { key: 'todaysSales', labelKey: 'dashboard.todaysSales', icon: <IndianRupee className="h-5 w-5" />, color: 'text-purple bg-purple/5' },
   { key: 'todaysExpenses', labelKey: 'dashboard.todaysExpenses', icon: <CreditCard className="h-5 w-5" />, color: 'text-forest-dark bg-forest/5' },
-  { key: 'paymentsReceived', labelKey: 'dashboard.paymentsReceived', icon: <TrendingUp className="h-5 w-5" />, color: 'text-purple bg-purple/5' },
   { key: 'newCredit', labelKey: 'dashboard.newCredit', icon: <IndianRupee className="h-5 w-5" />, color: 'text-purple bg-purple/5' },
-  { key: 'totalOutstanding', labelKey: 'dashboard.totalOutstanding', icon: <Users className="h-5 w-5" />, color: 'text-forest bg-beige' },
 ] as const;
 
 const readOnlyPreviewIntents = new Set([
@@ -247,10 +257,10 @@ function TransactionRows({ transactions, customerLedger = false, onViewDetails, 
             ) : (
               <p className="text-sm font-semibold leading-5 text-forest">{transaction.customer?.name ? transliterateName(transaction.customer.name, language) : (language === 'hi' ? 'सामान्य' : 'General')}</p>
             )}
-            <p className="mt-1 text-xs leading-5 text-muted [overflow-wrap:anywhere]">
-              {!customerLedger && `${transaction.description || 'Transaction'} • `}
-              {formatDate(transaction.createdAt)}
-            </p>
+            {!customerLedger && (
+              <p className="mt-0.5 truncate text-xs leading-5 text-muted [overflow-wrap:anywhere]">{transaction.description || 'Transaction'}</p>
+            )}
+            <p className="mt-0.5 text-xs leading-5 text-muted [overflow-wrap:anywhere]">{formatDate(transaction.createdAt)}</p>
           </div>
           <div className="max-w-full shrink-0 text-left sm:max-w-[50%] sm:text-right">
             <p className={`text-xs font-bold [overflow-wrap:anywhere] sm:text-sm ${transaction.status === 'VOIDED' ? 'text-muted line-through decoration-muted' : 'text-forest'}`}>
@@ -434,6 +444,7 @@ export default function DashboardPage() {
   const [voicePreview, setVoicePreview] = useState<TransactionPreview | null>(null);
   const [previewBusy, setPreviewBusy] = useState(false);
   const [previewActionBusy, setPreviewActionBusy] = useState<'resolve' | 'create' | 'confirm' | null>(null);
+  const [recordingSeconds, setRecordingSeconds] = useState(0);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const recognitionSequenceRef = useRef(0);
   const recognitionStopRequestedRef = useRef(false);
@@ -685,6 +696,12 @@ export default function DashboardPage() {
     setVoiceFeedback('Preview cleared from this screen. The server-held preview remains until its configured expiry; no transaction was recorded.');
   };
 
+  const useExamplePhrase = (phrase: string) => {
+    if (previewBusy || voicePreview || recognitionRef.current) return;
+    setVoiceTranscript(phrase);
+    void requestVoicePreview(phrase);
+  };
+
   const PREVIEW_ACTION_TIMEOUT_MS = 15_000;
 
   const runPreviewAction = async (action: 'resolve' | 'create' | 'confirm', body?: Record<string, unknown>) => {
@@ -751,6 +768,18 @@ export default function DashboardPage() {
           ? 'The server could not understand this request. No balance or transaction history was fetched, and nothing was recorded. Try speaking again or use Find customer.'
           : 'The server could not prepare a complete transaction suggestion. Review the missing details below.');
   };
+
+  useEffect(() => {
+    if (voicePhase !== 'listening') {
+      setRecordingSeconds(0);
+      return;
+    }
+    const startedAt = Date.now();
+    const timer = window.setInterval(() => {
+      setRecordingSeconds(Math.floor((Date.now() - startedAt) / 1000));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [voicePhase]);
 
   useEffect(() => {
     releaseRecognition(true);
@@ -1013,6 +1042,14 @@ export default function DashboardPage() {
     setManualReview(false);
     setManualEntryOpen(true);
   };
+
+  const handleQuickAddTransaction = () => {
+    startManualEntry();
+    window.requestAnimationFrame(() => {
+      document.getElementById('manual-entry')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  };
+
   const cancelManualEntry = () => {
     setManualEntryOpen(false);
     setManualReview(false);
@@ -1148,115 +1185,122 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
       />
 
       <ScrollReveal className="surface-card p-4 sm:p-5">
-        <div className="text-center">
-          <h2 id="voice-input" className="sr-only">{t('dashboard.voiceInput')}</h2>
-
-          <div className="relative flex flex-col items-center gap-3">
-            <button
-                type="button"
-                onClick={startVoiceCapture}
-                onKeyDown={event => {
-                  if (event.key !== 'Escape' || recognitionStartupTimerRef.current === null) return;
-                  event.preventDefault();
-                  event.stopPropagation();
-                  releaseRecognition(true);
-                  setVoicePhase('idle');
-                  setVoiceFeedback(t('dashboard.micCancelled'));
-                }}
-                disabled={previewBusy || Boolean(voicePreview)}
-                aria-pressed={voicePhase === 'listening'}
-                aria-describedby="voice-feedback"
-                aria-label={voicePhase === 'listening' ? 'Stop listening' : voicePhase === 'starting' ? 'Starting microphone…' : 'Start voice recording'}
-                className={`voice-mic-button ${voicePhase === 'listening' ? 'is-listening' : ''} ${voicePhase === 'processing' ? 'is-processing' : ''} ${voicePhase === 'preview' ? 'has-preview' : ''} ${voicePhase === 'error' ? 'has-error' : ''} ${voicePhase === 'starting' ? 'is-starting' : ''}`}
-              >
-                <span className="mic-motion flex h-full w-full items-center justify-center">
-                  <Mic aria-hidden="true" className="h-10 w-10" fill="none" />
-                </span>
-              </button>
-              {voicePhase === 'idle' && (
-              <p className="text-xs text-muted">{t('dashboard.tapToSpeak')}</p>
-            )}
-
-            <div className="voice-status" role="status" aria-live="polite" aria-atomic="true">
-              {voicePhase === 'listening' && (
-                <div className="voice-status-listening">
-                  <VoiceWaveform animate={true} className="h-6 w-full max-w-xs sm:max-w-sm" />
-                  <p className="mt-2 text-sm text-forest">Listening… speak now</p>
-                </div>
-              )}
-              {voicePhase === 'starting' && (
-                <p className="text-sm text-muted">Starting microphone…</p>
-              )}
-              {voicePhase === 'processing' && (
-                <div className="voice-status-processing">
-                  <div className="voice-spinner" aria-hidden="true" />
-                  <p className="text-sm text-forest">Processing your speech…</p>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      if (previewRequestRef.current) {
-                        previewRequestRef.current.abort();
-                        previewRequestRef.current = null;
-                      }
-                      setPreviewBusy(false);
-                      setVoicePhase('idle');
-                      setVoiceFeedback(t('dashboard.voiceCancelled'));
-                    }}
-                    className="mt-2 min-h-0 px-3 py-1.5 text-xs"
-                    aria-label="Cancel interpretation"
-                  >
-                    Cancel
-                  </Button>
-                </div>
-              )}
-              {voicePhase === 'preview' && (
-                <p className="text-sm text-purple">Preview ready — review below</p>
-              )}
-              {voicePhase === 'error' && (
-                <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-full px-4 py-1.5">{voiceFeedback}</p>
-              )}
-              {voicePhase === 'idle' && !voiceTranscript && !voicePreview && (
-                <p className="text-sm text-muted">{t('dashboard.tapToSpeak')}</p>
-              )}
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-beige text-forest" aria-hidden="true">
+                <Mic className="h-4 w-4" />
+              </span>
+              <h2 id="voice-input" className="text-lg font-semibold text-forest">{t('dashboard.voiceInput')}</h2>
             </div>
+            <p className="mt-1 text-sm text-muted">{t('dashboard.voiceInstructions')}</p>
           </div>
+          <Button type="button" variant="outline" size="sm" className="shrink-0" onClick={handleQuickAddTransaction}>
+            {t('dashboard.manualEntry')}
+          </Button>
+        </div>
 
-          <div id="voice-feedback" className="mt-4 min-h-[2.5rem] text-sm text-forest" aria-live="polite" aria-atomic="true">
-            {voicePhase === 'idle' && !voiceTranscript && !voicePreview ? (
-              <p className="text-muted">{t('dashboard.subtitle')}</p>
-            ) : (
-              <p>{voiceFeedback}</p>
-            )}
-          </div>
+        <div id="voice-feedback" className="mt-5 flex flex-col items-center text-center" role="status" aria-live="polite" aria-atomic="true">
+          <button
+            type="button"
+            onClick={startVoiceCapture}
+            onKeyDown={event => {
+              if (event.key !== 'Escape' || recognitionStartupTimerRef.current === null) return;
+              event.preventDefault();
+              event.stopPropagation();
+              releaseRecognition(true);
+              setVoicePhase('idle');
+              setVoiceFeedback(t('dashboard.micCancelled'));
+            }}
+            disabled={previewBusy || Boolean(voicePreview)}
+            aria-pressed={voicePhase === 'listening'}
+            aria-describedby="voice-feedback"
+            aria-label={voicePhase === 'listening' ? 'Stop listening' : voicePhase === 'starting' ? 'Starting microphone…' : 'Start voice recording'}
+            className={`voice-mic-button ${voicePhase === 'listening' ? 'is-listening' : ''} ${voicePhase === 'processing' ? 'is-processing' : ''} ${voicePhase === 'preview' ? 'has-preview' : ''} ${voicePhase === 'error' ? 'has-error' : ''} ${voicePhase === 'starting' ? 'is-starting' : ''}`}
+          >
+            <Mic aria-hidden="true" className="h-8 w-8" fill="none" />
+          </button>
+          <p className="mt-2 text-sm font-medium text-forest">{t('dashboard.tapToSpeak')}</p>
 
-          {voiceTranscript && <div className="mt-4 rounded-md border border-forest/10 bg-white p-3 text-left">
+          {voicePhase === 'starting' && (
+            <div className="mt-2 flex items-center gap-2 text-sm text-muted">
+              <span className="voice-spinner" aria-hidden="true" />
+              <span>{t('dashboard.startingMic')}</span>
+            </div>
+          )}
+          {voicePhase === 'listening' && (
+            <div className="mt-3 flex w-full max-w-md flex-col items-center gap-2">
+              <VoiceWaveform animate={true} className="h-6 w-full" />
+              <div className="flex items-center gap-2">
+                <span className="recording-indicator is-live" aria-hidden="true" />
+                <span className="text-sm font-medium text-forest">{t('dashboard.listening')}</span>
+                <span className="voice-timer" aria-label="Recording time">{formatRecordingTime(recordingSeconds)}</span>
+              </div>
+            </div>
+          )}
+          {voicePhase === 'processing' && (
+            <div className="mt-3 flex flex-col items-center gap-2">
+              <div className="flex items-center gap-2 text-sm text-forest">
+                <span className="voice-spinner" aria-hidden="true" />
+                <span>{t('dashboard.processing')}</span>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  if (previewRequestRef.current) {
+                    previewRequestRef.current.abort();
+                    previewRequestRef.current = null;
+                  }
+                  setPreviewBusy(false);
+                  setVoicePhase('idle');
+                  setVoiceFeedback(t('dashboard.voiceCancelled'));
+                }}
+                className="min-h-0 px-3 py-1.5 text-xs"
+                aria-label="Cancel interpretation"
+              >
+                {t('dashboard.cancel')}
+              </Button>
+            </div>
+          )}
+          {voicePhase === 'preview' && (
+            <p className="mt-2 text-sm font-medium text-forest">{t('dashboard.reviewBelow')}</p>
+          )}
+          {voicePhase === 'error' && (
+            <div className="mt-3 flex w-full max-w-md flex-col items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-center">
+              <p className="text-sm text-red-700">{voiceFeedback}</p>
+              <Button type="button" variant="outline" size="sm" onClick={startVoiceCapture} className="min-h-0 px-3 py-1.5 text-xs">
+                {t('dashboard.retry')}
+              </Button>
+            </div>
+          )}
+        </div>
+
+        {voiceTranscript && (
+          <div className="mt-4 rounded-md border border-forest/10 bg-white p-3 text-left">
             <p className="text-xs font-medium uppercase tracking-wide text-muted">{t('dashboard.recognized')}</p>
             <p className="mt-1 [overflow-wrap:anywhere] text-sm text-forest">{voiceTranscript}</p>
-          </div>}
-
-          <div className="mx-auto mt-4 max-w-3xl rounded-[14px] border border-forest/10 bg-beige-light p-3 text-left sm:p-4">
-            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted">{t('dashboard.tryExample')}</p>
-            <ul className="mt-2 grid gap-2 sm:grid-cols-2" role="list">
-              <li className="flex min-h-11 items-center gap-2 rounded-[8px] border border-forest/10 bg-white px-3 py-2 text-sm leading-5 text-forest">
-                <Mic className="h-4 w-4 shrink-0 text-purple" aria-hidden="true" />
-                "Rahul ko 500 rupaye udhaar diye"
-              </li>
-              <li className="flex min-h-11 items-center gap-2 rounded-[8px] border border-forest/10 bg-white px-3 py-2 text-sm leading-5 text-forest">
-                <Mic className="h-4 w-4 shrink-0 text-purple" aria-hidden="true" />
-                "Amit se 200 rupaye mile"
-              </li>
-              <li className="flex min-h-11 items-center gap-2 rounded-[8px] border border-forest/10 bg-white px-3 py-2 text-sm leading-5 text-forest">
-                <Mic className="h-4 w-4 shrink-0 text-purple" aria-hidden="true" />
-                "Suman ka 300 rupaye baaki hai"
-              </li>
-              <li className="flex min-h-11 items-center gap-2 rounded-[8px] border border-forest/10 bg-white px-3 py-2 text-sm leading-5 text-forest">
-                <Mic className="h-4 w-4 shrink-0 text-purple" aria-hidden="true" />
-                "Rajesh ne 1000 rupaye wapas kiye"
-              </li>
-            </ul>
           </div>
+        )}
+
+        <div className="mt-4 border-t border-forest/10 pt-4 text-left">
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted">{t('dashboard.tryExample')}</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {VOICE_EXAMPLES.map(phrase => (
+              <button
+                key={phrase}
+                type="button"
+                disabled={previewBusy || Boolean(voicePreview) || voicePhase === 'listening' || voicePhase === 'starting'}
+                onClick={() => useExamplePhrase(phrase)}
+                className="voice-example-button"
+              >
+                <Mic className="h-3.5 w-3.5 shrink-0 text-forest" aria-hidden="true" />
+                <span>{phrase}</span>
+              </button>
+            ))}
+          </div>
+        </div>
 
           {voicePreview && <section aria-labelledby="voice-preview-title" className="mt-5 space-y-4 rounded-xl border border-forest/15 bg-white p-4 sm:p-6">
             <div className="flex items-start justify-between gap-3">
@@ -1270,13 +1314,13 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
               </Button>
             </div>
 
-            <div className="rounded-lg border border-purple/20 bg-purple/5 p-4">
+            <div className="rounded-lg border border-forest/15 bg-beige-light p-4">
               <dl className="grid min-w-0 gap-x-4 gap-y-3 text-sm sm:grid-cols-[auto_1fr]">
                 {voicePreview.type && (
                   <>
                     <dt className="font-medium text-forest">{t('dashboard.type')}</dt>
                     <dd className="flex items-center gap-2">
-                      <span className="inline-flex items-center justify-center rounded-full bg-purple/20 px-2.5 py-0.5 text-xs font-semibold text-purple">
+                      <span className="ui-badge ui-badge--accent shrink-0">
                         {voicePreview.type}
                       </span>
                       <span className="text-forest capitalize">
@@ -1331,7 +1375,7 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                 {voicePreview.customerResolution.status === 'ambiguous' && (
                   <div role="alert" className="rounded-lg border border-forest/15 bg-beige-light p-4 text-sm text-forest">
                     <p className="font-medium flex items-center gap-2">
-                      <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-purple/20 text-purple" aria-hidden="true">!</span>
+                      <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-forest/10 text-forest" aria-hidden="true">!</span>
                       Multiple customers match this name. Please select the correct one:
                     </p>
                     <div className="mt-3 flex flex-wrap gap-2">
@@ -1373,7 +1417,7 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                 {voicePreview.customerResolution.status === 'created' && (
                   <div className="rounded-lg border border-forest/10 bg-beige-light p-3 text-sm text-forest" role="status">
                     <p className="font-medium flex items-center gap-2">
-                      <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-purple/20 text-purple" aria-hidden="true">✓</span>
+                      <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-forest/10 text-forest" aria-hidden="true">✓</span>
                       Customer created: <strong>{voicePreview.customerResolution.customerName}</strong>
                       {voicePreview.customerResolution.customerId && <span className="text-xs text-muted">(ID: {voicePreview.customerResolution.customerId.slice(0, 8)}…)</span>}
                     </p>
@@ -1424,7 +1468,7 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
             {isSupportedPreviewWrite(voicePreview) && (
               <div className="rounded-lg border border-forest/15 bg-beige-light p-4 text-sm text-forest" role="alert">
                 <p className="font-medium flex items-center gap-2">
-                  <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-purple/20 text-purple" aria-hidden="true">⚠</span>
+                  <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-forest/10 text-forest" aria-hidden="true">⚠</span>
                   Ready to confirm
                 </p>
                 <p className="mt-1">Review the details above carefully. Confirming will record this financial transaction in the ledger.</p>
@@ -1487,7 +1531,6 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
               </div>
             )}
           </section>}
-        </div>
       </ScrollReveal>
 
 <section id="financial-summary" tabIndex={-1} aria-labelledby="dashboard-summary-heading">
@@ -1532,13 +1575,65 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
         )}
       </section>
 
+      <ScrollReveal className="surface-card p-4 sm:p-5">
+        <h2 className="text-lg font-semibold text-forest">{t('dashboard.quickActions')}</h2>
+        <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+          <Button
+            type="button"
+            onClick={handleQuickAddTransaction}
+            className="h-auto min-h-14 w-full justify-start gap-3 px-3 py-2.5 text-left"
+          >
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/15" aria-hidden="true">
+              <Plus className="h-4 w-4" />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-sm font-semibold">{t('dashboard.addTransaction')}</span>
+              <span className="block text-xs opacity-80">Use the manual entry form</span>
+            </span>
+          </Button>
+          <Link
+            href="/transactions"
+            className="flex min-h-14 items-center gap-3 rounded-[10px] border border-forest/15 bg-beige-light px-3 py-2.5 text-forest transition-colors hover:border-forest/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+          >
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-beige" aria-hidden="true">
+              <Clock className="h-4 w-4" />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-sm font-semibold">{t('dashboard.viewTransactions')}</span>
+              <span className="block text-xs text-muted">See the full ledger</span>
+            </span>
+          </Link>
+          <Link
+            href="/customers"
+            className="flex min-h-14 items-center gap-3 rounded-[10px] border border-forest/15 bg-beige-light px-3 py-2.5 text-forest transition-colors hover:border-forest/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+          >
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-beige" aria-hidden="true">
+              <Users className="h-4 w-4" />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-sm font-semibold">{t('dashboard.manageCustomers')}</span>
+              <span className="block text-xs text-muted">View balances and ledgers</span>
+            </span>
+          </Link>
+        </div>
+      </ScrollReveal>
+
       <div className="grid min-w-0 grid-cols-1 items-start gap-5 lg:grid-cols-2">
         <ScrollReveal delay={0.1} className="surface-card p-4 sm:p-5">
           <CardHeader className="flex-row items-center justify-between gap-3 px-0 pt-0">
             <CardTitle id="customers" tabIndex={-1} className="text-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest">{t('nav.customers')}</CardTitle>
-            <Button ref={addCustomerTrigger} type="button" size="sm" className="shrink-0" disabled={mutationPending || mutationUncertain || financialOperationStatus !== 'idle'} onClick={openCreateCustomer}>
-              Add customer
-            </Button>
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <Link
+                href="/customers"
+                className="inline-flex min-h-9 items-center gap-1 text-xs font-medium text-forest underline underline-offset-2 hover:text-forest-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+              >
+                <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                {t('dashboard.viewAllCustomers')}
+              </Link>
+              <Button ref={addCustomerTrigger} type="button" size="sm" className="shrink-0" disabled={mutationPending || mutationUncertain || financialOperationStatus !== 'idle'} onClick={openCreateCustomer}>
+                Add customer
+              </Button>
+            </div>
           </CardHeader>
           <CardContent className="px-0 pb-0">
             <div className="space-y-3">
@@ -1682,7 +1777,7 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                             }
                           }}
                         >
-                          View ledger
+                          View Ledger
                         </Button>
                           <div className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1">
                             <Button type="button" variant="link" size="sm" className="px-0 underline" aria-label={`Edit ${customer.name}${duplicate ? `, customer ID ${customer.id}` : ''}`} disabled={mutationPending || mutationUncertain || financialOperationStatus !== 'idle'} onClick={event => openEditCustomer(customer, event.currentTarget)}>Edit</Button>
@@ -1717,12 +1812,12 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                   aria-label="View all transactions"
                 >
                   <ArrowRight className="h-3 w-3" aria-hidden="true" />
-                  View all
+                  {t('dashboard.viewAll')}
                 </Link>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <Button ref={manualEntryTrigger} type="button" variant="link" size="sm" className="px-0 underline shrink-0" aria-expanded={manualEntryOpen} aria-controls={manualEntryOpen ? 'manual-entry' : undefined} onClick={() => manualEntryOpen ? cancelManualEntry() : startManualEntry()}>
-                  {manualEntryOpen ? 'Close' : 'Manual entry'}
+                  {manualEntryOpen ? 'Close' : t('dashboard.manualEntry')}
                 </Button>
                 <Button
                   ref={historyTrigger}
