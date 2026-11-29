@@ -152,26 +152,83 @@
   }
 
   .mic-motion {
-    isolation: isolate;
+    flex: none;
+    transition: color 200ms ease-out;
+  }
+
+  .voice-mic-button {
     position: relative;
+    width: 80px;
+    height: 80px;
+    margin: 0;
+    border-radius: 50%;
+    background: transparent;
+    border: 1px solid rgba(167, 139, 206, 0.3);
+    padding: 0;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color 200ms ease-out, border-color 200ms ease-out;
+    z-index: 10;
   }
 
-  .mic-motion::before {
-    border: 1px solid currentColor;
-    border-radius: inherit;
+  .voice-mic-button svg {
+    color: var(--purple);
+    fill: none;
+    stroke: currentColor;
+    transition: color 200ms ease-out;
+  }
+
+  .voice-mic-button svg * {
+    fill: none;
+    stroke: currentColor;
+  }
+
+  .voice-mic-button:focus-visible {
+    outline: 2px solid var(--forest);
+    outline-offset: 2px;
+  }
+
+  .voice-mic-button:focus-visible::before {
     content: '';
-    inset: 0;
-    opacity: 0;
-    pointer-events: none;
     position: absolute;
-    transform: scale(0.82);
-    transition:
-      opacity 240ms ease-out,
-      transform 240ms ease-out;
+    inset: -4px;
+    border-radius: 50%;
+    border: 2px solid var(--forest);
+    box-shadow: 0 0 0 2px white;
   }
 
-  .mic-motion svg {
-    transition: transform 200ms ease-out;
+  .voice-mic-button:hover:not(:disabled) {
+    background-color: rgba(167, 139, 206, 0.1);
+    border-color: var(--purple);
+  }
+
+  .voice-mic-button:active:not(:disabled) {
+    background-color: rgba(167, 139, 206, 0.15);
+  }
+
+  .voice-mic-button.is-listening svg {
+    color: #dc2626;
+    animation: mic-pulse 0.8s ease-in-out infinite;
+  }
+
+  .voice-mic-button.is-processing svg {
+    color: var(--forest);
+    animation: mic-spin 1s linear infinite;
+  }
+
+  .voice-mic-button.has-preview svg {
+    color: var(--purple);
+  }
+
+  .voice-mic-button.has-error svg {
+    color: #dc2626;
+  }
+
+  .voice-mic-button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
   }
 
   .arrow-motion {
@@ -212,6 +269,39 @@
     background: var(--purple);
   }
 
+  .voice-status {
+    min-height: 3rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    max-width: 280px;
+  }
+
+  .voice-status-listening {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .voice-status-processing {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .voice-spinner {
+    width: 24px;
+    height: 24px;
+    border: 2px solid rgba(24, 61, 50, 0.15);
+    border-top-color: var(--forest);
+    border-radius: 50%;
+    animation: voice-spin 0.8s linear infinite;
+  }
+
   @media (hover: hover) {
     .surface-panel:hover {
       border-color: rgba(24, 61, 50, 0.32);
@@ -239,17 +329,6 @@
 
     .motion-interactive:hover .arrow-motion {
       transform: translateX(3px);
-    }
-
-    .mic-motion:hover::before,
-    .mic-motion:focus-within::before {
-      opacity: 0.38;
-      transform: scale(1.38);
-    }
-
-    .mic-motion:hover svg,
-    .mic-motion:focus-within svg {
-      transform: scale(1.08);
     }
   }
 }
@@ -300,6 +379,65 @@
   }
 }
 
+@keyframes voice-ring-pulse {
+  0% {
+    box-shadow:
+      0 0 0 4px rgba(167, 139, 206, 0.2),
+      0 12px 32px rgba(167, 139, 206, 0.35),
+      inset 0 2px 4px rgba(255, 255, 255, 0.3);
+  }
+  50% {
+    box-shadow:
+      0 0 0 16px rgba(167, 139, 206, 0.1),
+      0 16px 40px rgba(167, 139, 206, 0.45),
+      inset 0 2px 4px rgba(255, 255, 255, 0.3);
+  }
+  100% {
+    box-shadow:
+      0 0 0 4px rgba(167, 139, 206, 0.2),
+      0 12px 32px rgba(167, 139, 206, 0.35),
+      inset 0 2px 4px rgba(255, 255, 255, 0.3);
+  }
+}
+
+@keyframes voice-ring-warmup {
+  0%, 100% {
+    opacity: 0.8;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.02);
+  }
+}
+
+@keyframes mic-pulse {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.15);
+  }
+}
+
+@keyframes mic-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes voice-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 @layer utilities {
   .text-balance {
     text-wrap: balance;
@@ -319,3 +457,5 @@
     padding-inline: 3rem;
   }
 }
+
+

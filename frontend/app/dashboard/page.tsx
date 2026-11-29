@@ -1,11 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { Mic, Clock, TrendingUp, CreditCard, Users, IndianRupee } from 'lucide-react';
+import Link from 'next/link';
+import { Mic, Clock, TrendingUp, CreditCard, Users, IndianRupee, X, HelpCircle, ArrowRight, List } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
 import { useAuth } from '@/components/auth/auth-provider';
+import { useLanguage } from '@/lib/i18n/language';
+import { transliterateName, formatDisplayDate } from '@/lib/i18n/display';
 import { apiClient, ApiError } from '@/lib/api-client';
 import { formatInrAmount, readInrAmount } from '@/lib/inr';
 import { isSupportedPreviewWrite, normalizeTransactionPreview, type TransactionPreview } from '@/lib/preview-contract';
@@ -79,11 +82,11 @@ const formatDate = (value: string) =>
   });
 
 const statCards = [
-  { key: 'todaysSales', label: "Today's Sales", icon: <IndianRupee className="h-5 w-5" />, color: 'text-purple bg-purple/5' },
-  { key: 'todaysExpenses', label: "Today's Expenses", icon: <CreditCard className="h-5 w-5" />, color: 'text-forest-dark bg-forest/5' },
-  { key: 'paymentsReceived', label: "Today's payments received", icon: <TrendingUp className="h-5 w-5" />, color: 'text-purple bg-purple/5' },
-  { key: 'newCredit', label: "Today's new credit", icon: <IndianRupee className="h-5 w-5" />, color: 'text-purple bg-purple/5' },
-  { key: 'totalOutstanding', label: 'Total Outstanding', icon: <Users className="h-5 w-5" />, color: 'text-forest bg-beige' },
+  { key: 'todaysSales', labelKey: 'dashboard.todaysSales', icon: <IndianRupee className="h-5 w-5" />, color: 'text-purple bg-purple/5' },
+  { key: 'todaysExpenses', labelKey: 'dashboard.todaysExpenses', icon: <CreditCard className="h-5 w-5" />, color: 'text-forest-dark bg-forest/5' },
+  { key: 'paymentsReceived', labelKey: 'dashboard.paymentsReceived', icon: <TrendingUp className="h-5 w-5" />, color: 'text-purple bg-purple/5' },
+  { key: 'newCredit', labelKey: 'dashboard.newCredit', icon: <IndianRupee className="h-5 w-5" />, color: 'text-purple bg-purple/5' },
+  { key: 'totalOutstanding', labelKey: 'dashboard.totalOutstanding', icon: <Users className="h-5 w-5" />, color: 'text-forest bg-beige' },
 ] as const;
 
 const readOnlyPreviewIntents = new Set([
@@ -232,22 +235,18 @@ function normalizeCustomerLedger(value: unknown): CustomerLedger | null {
   };
 }
 
-function TransactionRows({ transactions, customerLedger = false, onViewDetails }: {
-  transactions: Transaction[];
-  customerLedger?: boolean;
-  onViewDetails?: (id: string, opener: HTMLButtonElement) => void;
-}) {
+function TransactionRows({ transactions, customerLedger = false, onViewDetails, language = 'en' }: { transactions: Transaction[]; customerLedger?: boolean; onViewDetails?: (id: string, opener: HTMLButtonElement) => void; language?: 'en' | 'hi'; }) {
   return (
-    <ul className="space-y-3" role="list">
+    <ul className="divide-y divide-forest/10" role="list">
       {transactions.map(transaction => (
-        <li key={transaction.id} className="flex flex-col items-stretch justify-between gap-2 rounded-lg border border-forest/10 p-3 sm:flex-row sm:items-center">
-          <div className="min-w-0 break-words">
+        <li key={transaction.id} className="flex min-w-0 flex-col items-stretch justify-between gap-3 py-3 first:pt-1 sm:flex-row sm:items-center">
+          <div className="min-w-0 flex-1 break-words">
             {customerLedger ? (
-              <p className="text-sm font-semibold text-forest">{transaction.description || 'Transaction'}</p>
+              <p className="text-sm font-semibold leading-5 text-forest">{transaction.description || (language === 'hi' ? 'लेन-देन' : 'Transaction')}</p>
             ) : (
-              <p className="text-sm font-semibold text-forest">{transaction.customer?.name || 'General'}</p>
+              <p className="text-sm font-semibold leading-5 text-forest">{transaction.customer?.name ? transliterateName(transaction.customer.name, language) : (language === 'hi' ? 'सामान्य' : 'General')}</p>
             )}
-            <p className="text-xs text-muted">
+            <p className="mt-1 text-xs leading-5 text-muted [overflow-wrap:anywhere]">
               {!customerLedger && `${transaction.description || 'Transaction'} • `}
               {formatDate(transaction.createdAt)}
             </p>
@@ -271,8 +270,9 @@ function TransactionRows({ transactions, customerLedger = false, onViewDetails }
 }
 
 function TransactionDetails({ id, onClose }: { id: string; onClose: () => void }) {
-  const sectionId = `transaction-details-${id}`;
-  const { state, load } = useDashboardPanel<Transaction>(`/api/transactions/${encodeURIComponent(id)}`, normalizeTransaction, true);
+  const sectionId = `transaction-details-{id}`;
+  const { language } = useLanguage();
+  const { state, load } = useDashboardPanel<Transaction>(`/api/transactions/{encodeURIComponent(id)}`, normalizeTransaction, true);
   const detail = state.status === 'success' && state.data.id === id ? state.data : null;
 
   return (
@@ -286,9 +286,9 @@ function TransactionDetails({ id, onClose }: { id: string; onClose: () => void }
           <dt className="font-medium text-muted">Type</dt><dd className="font-semibold text-forest">{detail.type === 'PAYMENT' ? 'Repayment' : detail.type === 'CREDIT' ? 'Credit' : detail.type}</dd>
           <dt className="font-medium text-muted">Status</dt><dd><TransactionDetailStatus status={detail.status} /></dd>
           <dt className="font-medium text-muted">Amount</dt><dd className={`text-[clamp(0.75rem,4vw,1.125rem)] font-semibold [overflow-wrap:anywhere] ${detail.status === 'VOIDED' ? 'text-muted line-through decoration-muted' : 'text-forest'}`}>{formatInrAmount(detail.amount)}</dd>
-          <dt className="font-medium text-muted">Customer</dt><dd className="text-forest [overflow-wrap:anywhere]">{detail.customer?.name || 'No customer linked'}</dd>
+          <dt className="font-medium text-muted">Customer</dt><dd className="text-forest [overflow-wrap:anywhere]">{detail.customer?.name ? transliterateName(detail.customer.name, language) : (language === 'hi' ? 'कोई ग्राहक लिंक नहीं' : 'No customer linked')}</dd>
           <dt className="font-medium text-muted">Date</dt><dd className="text-forest">{formatDate(detail.createdAt)}</dd>
-          <dt className="font-medium text-muted">Description</dt><dd className="text-forest [overflow-wrap:anywhere]">{detail.description || 'No description provided'}</dd>
+          <dt className="font-medium text-muted">Description</dt><dd className="text-forest [overflow-wrap:anywhere]">{detail.description || (language === 'hi' ? 'कोई विवरण नहीं' : 'No description provided')}</dd>
           <dt className="font-medium text-muted">Transaction ID</dt><dd className="break-all font-mono text-xs text-forest">{detail.id}</dd>
         </dl>
       ) : <PanelError panel="transaction details" retry={load} focusTarget={`${sectionId}-title`} message={state.status === 'error' ? state.message : undefined} />}
@@ -297,6 +297,7 @@ function TransactionDetails({ id, onClose }: { id: string; onClose: () => void }
 }
 
 function HistoryEntries({ transactions }: { transactions: Transaction[] }) {
+  const { language } = useLanguage();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const detailTrigger = useRef<HTMLButtonElement | null>(null);
   const closeDetail = () => {
@@ -313,7 +314,7 @@ function HistoryEntries({ transactions }: { transactions: Transaction[] }) {
 
   return (
     <>
-      <TransactionRows transactions={transactions} onViewDetails={(id, opener) => {
+      <TransactionRows language={language} transactions={transactions} onViewDetails={(id, opener) => {
         detailTrigger.current = opener;
         setSelectedId(id);
       }} />
@@ -340,7 +341,7 @@ function LedgerSection({ id, title, onClose, children }: { id: string; title: st
     <section
       id={id}
       aria-labelledby={`${id}-title`}
-      className="space-y-3 rounded-lg border border-forest/10 bg-beige-light p-3"
+      className="min-w-0 space-y-3 rounded-[10px] border border-forest/10 bg-white p-3"
       onKeyDown={event => {
         if (event.key !== 'Escape') return;
         event.preventDefault();
@@ -348,8 +349,8 @@ function LedgerSection({ id, title, onClose, children }: { id: string; title: st
         onClose();
       }}
     >
-      <div className="flex flex-wrap items-center justify-between gap-x-3">
-        <h4 id={`${id}-title`} ref={heading} tabIndex={-1} className="scroll-mt-2 text-base font-semibold text-forest [overflow-wrap:anywhere]">{title}</h4>
+      <div className="flex min-w-0 items-center justify-between gap-3">
+        <h4 id={`${id}-title`} ref={heading} tabIndex={-1} className="min-w-0 scroll-mt-2 text-base font-semibold text-forest [overflow-wrap:anywhere]">{title}</h4>
         <Button type="button" variant="link" size="sm" aria-label={`Close ${title.toLowerCase()}`} onClick={onClose}>Close</Button>
       </div>
       {children}
@@ -358,7 +359,8 @@ function LedgerSection({ id, title, onClose, children }: { id: string; title: st
 }
 
 function CustomerLedgerDetails({ customerId, onClose }: { customerId: string; onClose: () => void }) {
-  const sectionId = `customer-ledger-${customerId}`;
+  const sectionId = `customer-ledger-{customerId}`;
+  const { language } = useLanguage();
   const { state, load } = useDashboardPanel<CustomerLedger>(`/api/customers/${encodeURIComponent(customerId)}`, normalizeCustomerLedger, true);
   const ledger = state.status === 'success' && state.data.id === customerId ? state.data : null;
 
@@ -380,7 +382,7 @@ function CustomerLedgerDetails({ customerId, onClose }: { customerId: string; on
           {ledger.transactions.length > 0 ? (
             <>
               <p className="text-xs text-muted">Entries returned by the ledger: {ledger.transactions.length}. Older records may be outside this view.</p>
-              <TransactionRows transactions={ledger.transactions} customerLedger />
+              <TransactionRows language={language} transactions={ledger.transactions} customerLedger />
             </>
           ) : <p role="status" className="text-sm text-muted">No transactions for this customer.</p>}
         </>
@@ -411,6 +413,7 @@ function PanelError({ panel, retry, focusTarget, retained, message }: {
 
 export default function DashboardPage() {
   const { selectedBusiness, businessContextGeneration, financialOperationStatus, setFinancialOperationStatus } = useAuth();
+  const { language, t } = useLanguage();
   const { state: summaryState, load: loadDashboard } = useDashboardPanel<Summary>('/api/dashboard/summary', normalizeSummary);
   const { state: customerState, load: loadCustomers } = useDashboardPanel<Customer[]>('/api/customers', normalizeCustomers);
   const [customerSearch, setCustomerSearch] = useState('');
@@ -681,6 +684,8 @@ export default function DashboardPage() {
     setVoiceFeedback('Preview cleared from this screen. The server-held preview remains until its configured expiry; no transaction was recorded.');
   };
 
+  const PREVIEW_ACTION_TIMEOUT_MS = 15_000;
+
   const runPreviewAction = async (action: 'resolve' | 'create' | 'confirm', body?: Record<string, unknown>) => {
     if (!voicePreview || !selectedBusinessId) return;
     const previewId = voicePreview.id;
@@ -695,13 +700,13 @@ export default function DashboardPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body ?? {}),
-      });
+      }, 'business', PREVIEW_ACTION_TIMEOUT_MS);
       if (!isRecord(result) || result.ok !== true) throw new ApiError('Preview action did not complete.', 'invalid-response');
       const preview = normalizeTransactionPreview(result.data, selectedBusinessId);
       if (!preview) throw new ApiError('The server returned an invalid preview response.', 'invalid-response');
       applyPreviewResult(preview);
       if (action === 'confirm' && preview.state === 'confirmed') {
-        setVoiceFeedback('Transaction confirmed. The ledger was updated only after your explicit confirmation.');
+        setVoiceFeedback('Transaction confirmed and recorded in the ledger.');
         void loadDashboard(true);
         void loadCustomers(true);
         void loadTransactions(true);
@@ -716,6 +721,10 @@ export default function DashboardPage() {
 
   const applyPreviewResult = (preview: TransactionPreview) => {
     setVoicePreview(preview);
+    if (preview.state === 'confirmed') {
+      setVoicePhase('preview');
+      return;
+    }
     setVoicePhase('preview');
     const resolution = preview.customerResolution;
     if (preview.intent === 'ADD_CUSTOMER') {
@@ -1062,27 +1071,28 @@ export default function DashboardPage() {
           <PanelError panel={transactionPanel} retry={loadTransactions} message={transactionState.message} retained={(historyDataCurrent && Boolean(history)) || summaryTransactions.length > 0} focusTarget={showHistory ? 'transaction-history-title' : 'recent-transactions'} />
         </div>
       )}
-      {showHistory && historyDataCurrent && !invalidActiveHistoryDates && transactionState.status === 'success' && history?.total !== null && history?.total !== undefined && (
-        <p className="text-xs text-muted">Showing {history.transactions.length} entries on this page; {history.total} matching transactions across {history.totalPages ?? 'unknown'} pages.</p>
+      {showHistory && historyDataCurrent && !invalidActiveHistoryDates && transactionState.status === 'success' && history && (
+        <p className="text-xs leading-5 text-muted">
+          {history.total !== null && history.total !== undefined
+            ? `Showing ${history.transactions.length} entries on this page; ${history.total} matching transactions across ${history.totalPages ?? 'unknown'} pages.`
+            : `Showing ${history.transactions.length} entries returned by the API. The response does not include history-completeness metadata.`}
+        </p>
       )}
       {!invalidActiveHistoryDates && (showHistory ? historyDataCurrent ? history?.transactions ?? [] : [] : transactions).length > 0 ? (
         <>
-          {showHistory && history?.total !== null && history?.total !== undefined
-            ? null
-            : showHistory && <p className="text-xs text-muted">Entries returned by the API: {history?.transactions.length ?? 0}. The response does not include history-completeness metadata.</p>}
           {showHistory
             ? <HistoryEntries key={`${historyPage}-${historyType}-${historyCustomerId}-${historyFrom}-${historyTo}`} transactions={history?.transactions ?? []} />
-            : <TransactionRows transactions={transactions.slice(0, 5)} />}
+            : <TransactionRows language={language} transactions={transactions.slice(0, 5)} />}
         </>
       ) : !invalidActiveHistoryDates && transactionState.status === 'success' && (!showHistory || historyDataCurrent) && (
-        <div className="flex flex-col items-center justify-center py-8 text-muted">
+        <div className="flex min-h-[180px] flex-col items-center justify-center py-8 text-center text-muted">
           {!showHistory && <Clock className="mb-2 h-8 w-8 opacity-50" aria-hidden="true" />}
           <p className="text-sm">{showHistory ? 'No transactions returned.' : 'No recent transactions'}</p>
           {showHistory && (historyType || historyCustomerId || historyFrom || historyTo) && <p className="mt-1 text-xs">Try changing or resetting the filters.</p>}
         </div>
       )}
       {showHistory && historyDataCurrent && !invalidActiveHistoryDates && history?.totalPages !== null && history?.totalPages !== undefined && history.totalPages > 1 && (
-        <nav aria-label="Transaction history pages" className="flex flex-wrap items-center justify-between gap-3 border-t border-forest/10 pt-3">
+        <nav aria-label="Transaction history pages" className="flex flex-wrap items-center justify-between gap-2 border-t border-forest/10 pt-3">
           <Button type="button" variant="outline" disabled={transactionState.status !== 'success' || historyPage <= 1} onClick={() => setHistoryFiltersState(current => changeTransactionHistoryPage(current, current.page - 1, history.totalPages!))}>Previous</Button>
           <p role="status" className="text-sm text-muted">Page {historyPage} of {history.totalPages}</p>
           <Button type="button" variant="outline" disabled={transactionState.status !== 'success' || historyPage >= history.totalPages} onClick={() => setHistoryFiltersState(current => changeTransactionHistoryPage(current, current.page + 1, history.totalPages!))}>Next</Button>
@@ -1092,35 +1102,35 @@ export default function DashboardPage() {
   );
 
   const historyFilters = showHistory ? (
-    <div className="space-y-3 rounded-md border border-forest/10 bg-beige-light p-3" role="group" aria-label="Transaction filters">
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="space-y-1">
+    <div className="min-w-0 space-y-3 rounded-[10px] border border-forest/10 bg-beige-light p-3" role="group" aria-label="Transaction filters">
+      <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+        <div className="min-w-0 space-y-1">
           <label htmlFor="history-type" className="text-xs font-medium text-forest">Transaction type</label>
-          <select id="history-type" value={historyType} onChange={event => setHistoryFiltersState(current => updateTransactionHistoryFilters(current, { type: event.target.value }))} className="min-h-11 w-full rounded-sm border border-forest/60 bg-white px-3 text-base text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">
-            <option value="">All transactions</option>
+          <select id="history-type" value={historyType} onChange={event => setHistoryFiltersState(current => updateTransactionHistoryFilters(current, { type: event.target.value }))} className="min-h-11 w-full min-w-0 rounded-sm border border-forest/60 bg-white px-3 text-base text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">
+            <option value="">{language === 'hi' ? 'सभी लेन-देन' : 'All transactions'}</option>
             <option value="CREDIT">Credit</option>
             <option value="PAYMENT">Payment</option>
             <option value="SALE">Sale</option>
             <option value="EXPENSE">Expense</option>
           </select>
         </div>
-        <div className="space-y-1">
+        <div className="min-w-0 space-y-1">
           <label htmlFor="history-customer" className="text-xs font-medium text-forest">Customer</label>
           <select id="history-customer" value={historyCustomerId} onChange={event => setHistoryFiltersState(current => updateTransactionHistoryFilters(current, { customerId: event.target.value }))} className="min-h-11 w-full min-w-0 rounded-sm border border-forest/60 bg-white px-3 text-base text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">
-            <option value="">All customers</option>
+            <option value="">{language === 'hi' ? 'सभी ग्राहक' : 'All customers'}</option>
             {customers.map(customer => <option key={customer.id} value={customer.id}>{customer.name} · {customer.id}</option>)}
           </select>
         </div>
-        <div className="space-y-1">
+        <div className="min-w-0 space-y-1">
           <label htmlFor="history-from" className="text-xs font-medium text-forest">From date</label>
           <input id="history-from" type="date" max={historyTo || undefined} value={historyFrom} onChange={event => setHistoryFiltersState(current => updateTransactionHistoryFilters(current, { from: event.target.value }))} className="min-h-11 w-full min-w-0 rounded-sm border border-forest/60 bg-white px-3 text-base text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest" />
         </div>
-        <div className="space-y-1">
+        <div className="min-w-0 space-y-1">
           <label htmlFor="history-to" className="text-xs font-medium text-forest">To date</label>
           <input id="history-to" type="date" min={historyFrom || undefined} value={historyTo} onChange={event => setHistoryFiltersState(current => updateTransactionHistoryFilters(current, { to: event.target.value }))} className="min-h-11 w-full min-w-0 rounded-sm border border-forest/60 bg-white px-3 text-base text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest" />
         </div>
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-forest/10 pt-2">
         <p className="text-xs text-muted">{historyType || historyCustomerId || historyFrom || historyTo ? 'Filters are applied to the returned transaction history.' : 'No filters applied.'}</p>
         <Button type="button" variant="link" size="sm" className="px-0 underline" disabled={!historyType && !historyCustomerId && !historyFrom && !historyTo} onClick={() => {
             setHistoryFiltersState(current => updateTransactionHistoryFilters(current, { type: '', customerId: '', from: '', to: '' }));
@@ -1129,138 +1139,384 @@ export default function DashboardPage() {
     </div>
   ) : null;
 
-  return (
-    <div className="space-y-6 sm:space-y-8">
-      <div className="min-w-0 break-words">
-        <h1 className="text-3xl font-bold text-forest tracking-tight">{selectedBusiness?.businessName || summary?.businessName || 'Dashboard'}</h1>
-        <p className="mt-1 text-sm text-muted">Voice-first digital ledger</p>
-      </div>
-
-      <ScrollReveal className="break-words rounded-md border border-forest/10 bg-white p-4 shadow-soft sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className={`recording-indicator ${voicePhase === 'listening' ? 'is-live' : ''}`} aria-hidden="true" />
-            <h2 id="voice-input" tabIndex={-1} className="text-xl font-semibold text-forest">Voice input</h2>
-          </div>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <Button type="button" onClick={startVoiceCapture} onKeyDown={event => {
-              if (event.key !== 'Escape' || recognitionStartupTimerRef.current === null) return;
-              event.preventDefault();
-              event.stopPropagation();
-              releaseRecognition(true);
-              setVoicePhase('idle');
-              setVoiceFeedback('Microphone startup cancelled. You can try again when ready.');
-            }} disabled={previewBusy || Boolean(voicePreview)} aria-pressed={voicePhase === 'listening'} aria-describedby="voice-feedback" className="w-48 shrink-0">
-              <span className="mic-motion mr-2 flex h-7 w-7 items-center justify-center">
-                <Mic aria-hidden="true" className="h-5 w-5" />
-              </span>
-              {voicePhase === 'listening' ? 'Stop listening' : voicePhase === 'starting' ? 'Starting microphone…' : 'Start speaking'}
-            </Button>
-            <a href="#customers" className="inline-flex min-h-11 items-center rounded-sm px-2 text-sm font-medium text-forest underline underline-offset-4 hover:bg-beige-light focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">
-              Find customer
-            </a>
-          </div>
+return (<div className="min-w-0 space-y-6 sm:space-y-8">
+      <header className="flex min-w-0 flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 flex-col items-start gap-2">
+          <p className="mb-1 text-xs font-semibold uppercase tracking-[0.16em] text-muted">{t('dashboard.dailyLedger')}</p>
+          <h1 className="text-[clamp(1.75rem,4vw,2.25rem)] font-bold leading-tight tracking-tight text-forest">{selectedBusiness?.businessName || summary?.businessName || 'Dashboard'}</h1>
+          <p className="text-sm leading-6 text-muted">{t('dashboard.subtitle')}</p>
         </div>
-        <div className="mt-3 rounded-lg border border-purple/20 bg-purple/5 p-3 sm:p-4">
-          <div className="flex flex-wrap items-center gap-3" aria-hidden={voicePhase !== 'listening'}>
-            <VoiceWaveform animate={voicePhase === 'listening'} className="h-8 w-32 shrink-0" />
-            <p className="text-xs text-muted">{voicePhase === 'listening' ? 'Listening now' : 'Voice status'}</p>
-          </div>
-          <p id="voice-feedback" role="status" aria-live="polite" aria-atomic="true" className="mt-2 text-sm text-forest">
-            {voiceFeedback}
-          </p>
-          {voiceTranscript && <div className="mt-3 rounded-md border border-forest/10 bg-white p-3">
-            <p className="text-xs font-medium uppercase tracking-wide text-muted">Recognized speech</p>
-            <p className="mt-1 [overflow-wrap:anywhere] text-sm text-forest">{voiceTranscript}</p>
-          </div>}
-          {voicePreview && <section aria-labelledby="voice-preview-title" className="mt-3 space-y-3 rounded-md border border-forest/15 bg-white p-3 sm:p-4">
-            <div>
-              <h3 id="voice-preview-title" className="font-semibold text-forest">Server interpretation · suggestion only</h3>
-              <p className="mt-1 text-xs text-muted">This is not a verified ledger entry and no transaction has been recorded.</p>
-            </div>
-            <dl className="grid min-w-0 gap-x-4 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
-              <dt className="font-medium text-muted">Intent</dt><dd className="break-words text-forest">{voicePreview.intent}</dd>
-              <dt className="font-medium text-muted">Parser status</dt><dd className="text-forest">{readOnlyPreviewIntents.has(voicePreview.intent)
-                ? voicePreview.confidence > 0 ? 'Read-only intent; no live ledger lookup was performed' : 'Request unclear; no ledger lookup was performed'
-                : voicePreview.readyForConfirmation ? 'Backend marked complete (not independently verified)' : 'Backend marked incomplete'}</dd>
-              {voicePreview.type && <><dt className="font-medium text-muted">Transaction type</dt><dd className="text-forest">{voicePreview.type}</dd></>}
-              {voicePreview.customerName && <><dt className="font-medium text-muted">Customer name from parser</dt><dd className="break-words text-forest">{voicePreview.customerName}</dd></>}
-              {typeof voicePreview.amount === 'number' && <><dt className="font-medium text-muted">Amount from parser</dt><dd className="text-[clamp(0.75rem,4vw,1.125rem)] font-semibold text-forest [overflow-wrap:anywhere]">{formatInrAmount(voicePreview.amount)}</dd></>}
-              {voicePreview.description && <><dt className="font-medium text-muted">Description</dt><dd className="break-words text-forest">{voicePreview.description}</dd></>}
-              <dt className="font-medium text-muted">Preview ID</dt><dd className="break-all font-mono text-xs text-forest">{voicePreview.id}</dd>
-              <dt className="font-medium text-muted">Prepared</dt><dd className="text-forest">{formatDate(voicePreview.createdAt)}</dd>
-            </dl>
-            {previewDirection && <p className="rounded-md bg-beige-light p-3 text-sm text-forest">{previewDirection}</p>}
-            {voicePreview.customerResolution?.status === 'ambiguous' && (
-              <div role="alert" className="rounded-md border border-forest/15 bg-beige-light p-3 text-sm text-forest">
-                <p className="font-medium">Multiple matching customers found. Select the correct one:</p>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {voicePreview.customerResolution.candidates.map((candidate) => (
-                    <Button key={candidate.id} type="button" variant="outline" disabled={previewActionBusy !== null} onClick={() => void runPreviewAction('resolve', { customerId: candidate.id })}>
-                      {candidate.name}{candidate.phone ? ` · ${candidate.phone}` : ''}
-                    </Button>
-                  ))}
-                </div>
-              </div>
+      </header>
+
+      <ScrollReveal className="min-w-0 rounded-[14px] border border-forest/10 bg-white p-4 shadow-card sm:p-5">
+        <div className="text-center">
+          <h2 id="voice-input" className="sr-only">{t('dashboard.voiceInput')}</h2>
+
+          <div className="relative flex flex-col items-center gap-3">
+            <button
+                type="button"
+                onClick={startVoiceCapture}
+                onKeyDown={event => {
+                  if (event.key !== 'Escape' || recognitionStartupTimerRef.current === null) return;
+                  event.preventDefault();
+                  event.stopPropagation();
+                  releaseRecognition(true);
+                  setVoicePhase('idle');
+                  setVoiceFeedback(t('dashboard.micCancelled'));
+                }}
+                disabled={previewBusy || Boolean(voicePreview)}
+                aria-pressed={voicePhase === 'listening'}
+                aria-describedby="voice-feedback"
+                aria-label={voicePhase === 'listening' ? 'Stop listening' : voicePhase === 'starting' ? 'Starting microphone…' : 'Start voice recording'}
+                className={`voice-mic-button ${voicePhase === 'listening' ? 'is-listening' : ''} ${voicePhase === 'processing' ? 'is-processing' : ''} ${voicePhase === 'preview' ? 'has-preview' : ''} ${voicePhase === 'error' ? 'has-error' : ''} ${voicePhase === 'starting' ? 'is-starting' : ''}`}
+              >
+                <span className="mic-motion flex h-full w-full items-center justify-center">
+                  <Mic aria-hidden="true" className="h-10 w-10" fill="none" />
+                </span>
+              </button>
+              {voicePhase === 'idle' && (
+              <p className="text-xs text-muted">{t('dashboard.tapToSpeak')}</p>
             )}
-            {voicePreview.customerResolution?.status === 'unknown' && (
-              <div role="alert" className="rounded-md border border-forest/15 bg-beige-light p-3 text-sm text-forest">
-                <p className="font-medium">No matching customer found in this business.</p>
-                <p className="mt-1">Create &quot;{voicePreview.customerResolution.requestedName ?? voicePreview.customerName}&quot; only if you explicitly approve. Customer creation does not record a transaction.</p>
-                <div className="mt-2">
-                  <Button type="button" disabled={previewActionBusy !== null || !voicePreview.customerResolution.requestedName} onClick={() => void runPreviewAction('create', { name: voicePreview.customerResolution?.requestedName ?? voicePreview.customerName })}>
-                    {previewActionBusy === 'create' ? 'Creating customer…' : 'Create customer'}
+
+            <div className="voice-status" role="status" aria-live="polite" aria-atomic="true">
+              {voicePhase === 'listening' && (
+                <div className="voice-status-listening">
+                  <VoiceWaveform animate={true} className="h-6 w-full max-w-xs sm:max-w-sm" />
+                  <p className="mt-2 text-sm text-forest">Listening… speak now</p>
+                </div>
+              )}
+              {voicePhase === 'starting' && (
+                <p className="text-sm text-muted">Starting microphone…</p>
+              )}
+              {voicePhase === 'processing' && (
+                <div className="voice-status-processing">
+                  <div className="voice-spinner" aria-hidden="true" />
+                  <p className="text-sm text-forest">Processing your speech…</p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      if (previewRequestRef.current) {
+                        previewRequestRef.current.abort();
+                        previewRequestRef.current = null;
+                      }
+                      setPreviewBusy(false);
+                      setVoicePhase('idle');
+                      setVoiceFeedback(t('dashboard.voiceCancelled'));
+                    }}
+                    className="mt-2 min-h-0 px-3 py-1.5 text-xs"
+                    aria-label="Cancel interpretation"
+                  >
+                    Cancel
                   </Button>
                 </div>
+              )}
+              {voicePhase === 'preview' && (
+                <p className="text-sm text-purple">Preview ready — review below</p>
+              )}
+              {voicePhase === 'error' && (
+                <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-full px-4 py-1.5">{voiceFeedback}</p>
+              )}
+              {voicePhase === 'idle' && !voiceTranscript && !voicePreview && (
+                <p className="text-sm text-muted">{t('dashboard.tapToSpeak')}</p>
+              )}
+            </div>
+          </div>
+
+          <div id="voice-feedback" className="mt-4 min-h-[2.5rem] text-sm text-forest" aria-live="polite" aria-atomic="true">
+            {voicePhase === 'idle' && !voiceTranscript && !voicePreview ? (
+              <p className="text-muted">{t('dashboard.subtitle')}</p>
+            ) : (
+              <p>{voiceFeedback}</p>
+            )}
+          </div>
+
+          {voiceTranscript && <div className="mt-4 rounded-md border border-forest/10 bg-white p-3 text-left">
+            <p className="text-xs font-medium uppercase tracking-wide text-muted">{t('dashboard.recognized')}</p>
+            <p className="mt-1 [overflow-wrap:anywhere] text-sm text-forest">{voiceTranscript}</p>
+          </div>}
+
+          <div className="mx-auto mt-4 max-w-3xl rounded-[14px] border border-forest/10 bg-beige-light p-3 text-left sm:p-4">
+            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted">{t('dashboard.tryExample')}</p>
+            <ul className="mt-2 grid gap-2 sm:grid-cols-2" role="list">
+              <li className="flex min-h-11 items-center gap-2 rounded-[8px] border border-forest/10 bg-white px-3 py-2 text-sm leading-5 text-forest">
+                <Mic className="h-4 w-4 shrink-0 text-purple" aria-hidden="true" />
+                "Rahul ko 500 rupaye udhaar diye"
+              </li>
+              <li className="flex min-h-11 items-center gap-2 rounded-[8px] border border-forest/10 bg-white px-3 py-2 text-sm leading-5 text-forest">
+                <Mic className="h-4 w-4 shrink-0 text-purple" aria-hidden="true" />
+                "Amit se 200 rupaye mile"
+              </li>
+              <li className="flex min-h-11 items-center gap-2 rounded-[8px] border border-forest/10 bg-white px-3 py-2 text-sm leading-5 text-forest">
+                <Mic className="h-4 w-4 shrink-0 text-purple" aria-hidden="true" />
+                "Suman ka 300 rupaye baaki hai"
+              </li>
+              <li className="flex min-h-11 items-center gap-2 rounded-[8px] border border-forest/10 bg-white px-3 py-2 text-sm leading-5 text-forest">
+                <Mic className="h-4 w-4 shrink-0 text-purple" aria-hidden="true" />
+                "Rajesh ne 1000 rupaye wapas kiye"
+              </li>
+            </ul>
+          </div>
+
+          {voicePreview && <section aria-labelledby="voice-preview-title" className="mt-5 space-y-4 rounded-xl border border-forest/15 bg-white p-4 sm:p-6">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 id="voice-preview-title" className="font-semibold text-forest">{t('dashboard.confirmTransaction')}</h3>
+                <p className="mt-1 text-xs text-muted">{t('dashboard.reviewBeforeSaving')}</p>
+              </div>
+              <Button type="button" variant="outline" size="sm" disabled={previewActionBusy !== null} onClick={clearVoicePreview}>
+                <X className="h-4 w-4 mr-1" aria-hidden="true" />
+                Clear
+              </Button>
+            </div>
+
+            <div className="rounded-lg border border-purple/20 bg-purple/5 p-4">
+              <dl className="grid min-w-0 gap-x-4 gap-y-3 text-sm sm:grid-cols-[auto_1fr]">
+                {voicePreview.type && (
+                  <>
+                    <dt className="font-medium text-forest">{t('dashboard.type')}</dt>
+                    <dd className="flex items-center gap-2">
+                      <span className="inline-flex items-center justify-center rounded-full bg-purple/20 px-2.5 py-0.5 text-xs font-semibold text-purple">
+                        {voicePreview.type}
+                      </span>
+                      <span className="text-forest capitalize">
+                        {voicePreview.type === 'CREDIT' ? 'Credit given' : voicePreview.type === 'PAYMENT' ? 'Payment received' : voicePreview.type === 'SALE' ? 'Sale recorded' : 'Expense recorded'}
+                      </span>
+                    </dd>
+                  </>
+                )}
+                {voicePreview.customerName && (
+                  <>
+                    <dt className="font-medium text-forest">{t('dashboard.customer')}</dt>
+                    <dd className="break-words text-forest">
+                      {voicePreview.customerName}
+                      {voicePreview.customerId && <span className="text-xs text-muted ml-2">(ID: {voicePreview.customerId.slice(0, 8)}…)</span>}
+                    </dd>
+                  </>
+                )}
+                {typeof voicePreview.amount === 'number' && (
+                  <>
+                    <dt className="font-medium text-forest">{t('dashboard.amount')}</dt>
+                    <dd className="text-[clamp(1rem,4vw,1.25rem)] font-bold text-forest [overflow-wrap:anywhere]">
+                      {formatInrAmount(voicePreview.amount)}
+                    </dd>
+                  </>
+                )}
+                {voicePreview.description && (
+                  <>
+                    <dt className="font-medium text-forest">{t('dashboard.description')}</dt>
+                    <dd className="break-words text-forest">{voicePreview.description}</dd>
+                  </>
+                )}
+                <dt className="font-medium text-forest">Parser confidence</dt>
+                <dd className="text-forest">{Math.round(voicePreview.confidence * 100)}%</dd>
+                <dt className="font-medium text-forest">Preview ID</dt>
+                <dd className="break-all font-mono text-xs text-forest">{voicePreview.id}</dd>
+                <dt className="font-medium text-forest">Prepared</dt>
+                <dd className="text-forest">{formatDate(voicePreview.createdAt)}</dd>
+              </dl>
+            </div>
+
+            {voicePreview.customerResolution && (
+              <div className="space-y-3">
+                {voicePreview.customerResolution.status === 'matched' && (
+                  <div className="rounded-lg border border-forest/10 bg-beige-light p-3 text-sm text-forest" role="status">
+                    <p className="font-medium flex items-center gap-2">
+                      <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-forest/10 text-forest" aria-hidden="true">✓</span>
+                      Customer matched: <strong>{voicePreview.customerResolution.customerName}</strong>
+                      {voicePreview.customerResolution.customerId && <span className="text-xs text-muted">(ID: {voicePreview.customerResolution.customerId.slice(0, 8)}…)</span>}
+                    </p>
+                  </div>
+                )}
+                {voicePreview.customerResolution.status === 'ambiguous' && (
+                  <div role="alert" className="rounded-lg border border-forest/15 bg-beige-light p-4 text-sm text-forest">
+                    <p className="font-medium flex items-center gap-2">
+                      <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-purple/20 text-purple" aria-hidden="true">!</span>
+                      Multiple customers match this name. Please select the correct one:
+                    </p>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {voicePreview.customerResolution.candidates.map((candidate) => (
+                        <Button
+                          key={candidate.id}
+                          type="button"
+                          variant="outline"
+                          disabled={previewActionBusy !== null}
+                          onClick={() => void runPreviewAction('resolve', { customerId: candidate.id })}
+                          className="min-w-0 sm:min-w-[140px] flex-1 sm:flex-initial"
+                        >
+                          {candidate.name}{candidate.phone ? ` · ${candidate.phone}` : ''}
+                        </Button>
+                      ))}
+                    </div>
+                    <p className="mt-2 text-xs text-muted">Selecting a customer will update the preview. You can then review and confirm.</p>
+                  </div>
+                )}
+                {voicePreview.customerResolution.status === 'unknown' && (
+                  <div role="alert" className="rounded-lg border border-forest/15 bg-beige-light p-4 text-sm text-forest">
+                    <p className="font-medium flex items-center gap-2">
+                      <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-red-100 text-red-700" aria-hidden="true">✕</span>
+                      No matching customer found for <strong>"{voicePreview.customerResolution.requestedName ?? voicePreview.customerName}"</strong>
+                    </p>
+                    <p className="mt-2">Create this customer only if you explicitly approve. Customer creation does not record a transaction.</p>
+                    <div className="mt-3">
+                      <Button
+                        type="button"
+                        disabled={previewActionBusy !== null || !voicePreview.customerResolution.requestedName}
+                        onClick={() => void runPreviewAction('create', { name: voicePreview.customerResolution?.requestedName ?? voicePreview.customerName })}
+                      >
+                        {previewActionBusy === 'create' ? 'Creating customer…' : 'Create customer'}
+                      </Button>
+                    </div>
+                    <p className="mt-2 text-xs text-muted">After creation, the preview will update. You can then review and confirm the transaction separately.</p>
+                  </div>
+                )}
+                {voicePreview.customerResolution.status === 'created' && (
+                  <div className="rounded-lg border border-forest/10 bg-beige-light p-3 text-sm text-forest" role="status">
+                    <p className="font-medium flex items-center gap-2">
+                      <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-purple/20 text-purple" aria-hidden="true">✓</span>
+                      Customer created: <strong>{voicePreview.customerResolution.customerName}</strong>
+                      {voicePreview.customerResolution.customerId && <span className="text-xs text-muted">(ID: {voicePreview.customerResolution.customerId.slice(0, 8)}…)</span>}
+                    </p>
+                    <p className="mt-1 text-xs text-muted">Review the updated preview and confirm the transaction if correct.</p>
+                  </div>
+                )}
+                {voicePreview.customerResolution.status === 'not_required' && (
+                  <div className="rounded-lg border border-forest/10 bg-beige-light p-3 text-sm text-forest" role="status">
+                    <p className="font-medium flex items-center gap-2">
+                      <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-forest/10 text-forest" aria-hidden="true">ℹ</span>
+                      No customer needed for this transaction type.
+                    </p>
+                  </div>
+                )}
               </div>
             )}
-            {voicePreview.missingFields.length > 0 && <div role="alert" className="rounded-md border border-forest/15 bg-beige-light p-3 text-sm text-forest">
-              <p className="font-medium">The parser reports missing information:</p>
-              <ul className="mt-1 list-inside list-disc">{voicePreview.missingFields.map((field, index) => <li key={`${field}-${index}`} className="break-words">{field}</li>)}</ul>
-            </div>}
-            {isSupportedPreviewWrite(voicePreview) && (
-              <p className="rounded-md border border-forest/15 bg-beige-light p-3 text-sm text-forest">
-                Review carefully. Confirming will record this financial transaction.
-              </p>
+
+            {voicePreview.missingFields.length > 0 && (
+              <div role="alert" className="rounded-lg border border-forest/15 bg-beige-light p-4 text-sm text-forest">
+                <p className="font-medium flex items-center gap-2">
+                  <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-red-100 text-red-700" aria-hidden="true">!</span>
+                  Missing information:
+                </p>
+                <ul className="mt-2 list-inside list-disc space-y-1">
+                  {voicePreview.missingFields.map((field, index) => (
+                    <li key={`${field}-${index}`} className="break-words">{field}</li>
+                  ))}
+                </ul>
+                <p className="mt-2 text-xs text-muted">Try speaking again with the missing details, or use manual entry.</p>
+              </div>
             )}
-            <div className="flex flex-wrap gap-2">
+
+            {readOnlyPreviewIntents.has(voicePreview.intent) && (
+              <div className="rounded-lg border border-forest/10 bg-beige-light p-4 text-sm text-forest" role="status">
+                <p className="font-medium flex items-center gap-2">
+                  <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-forest/10 text-forest" aria-hidden="true">ℹ</span>
+                  Read-only request
+                </p>
+                <p className="mt-1">
+                  {voicePreview.confidence > 0
+                    ? 'This is a balance or history query. No live ledger lookup was performed, and nothing was recorded.'
+                    : 'The server could not understand this request. No balance or transaction history was fetched.'}
+                </p>
+                <p className="mt-2 text-xs text-muted">Use "Find customer" to view the ledger, or try speaking again.</p>
+              </div>
+            )}
+
+            {isSupportedPreviewWrite(voicePreview) && (
+              <div className="rounded-lg border border-forest/15 bg-beige-light p-4 text-sm text-forest" role="alert">
+                <p className="font-medium flex items-center gap-2">
+                  <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-purple/20 text-purple" aria-hidden="true">⚠</span>
+                  Ready to confirm
+                </p>
+                <p className="mt-1">Review the details above carefully. Confirming will record this financial transaction in the ledger.</p>
+              </div>
+            )}
+
+            <div className="flex flex-wrap gap-3 pt-2 border-t border-forest/10">
               {isSupportedPreviewWrite(voicePreview) && (
-                <Button type="button" disabled={previewActionBusy !== null} onClick={() => void runPreviewAction('confirm')}>
-                  {previewActionBusy === 'confirm' ? 'Confirming…' : 'Confirm transaction'}
+                <Button
+                  type="button"
+                  size="lg"
+                  disabled={previewActionBusy !== null}
+                  onClick={() => void runPreviewAction('confirm')}
+                  className="flex-1 min-w-0 sm:min-w-[140px]"
+                >
+                  {previewActionBusy === 'confirm' ? (
+                    <>
+                      <span className="mr-2 flex h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" />
+                      Confirming…
+                    </>
+                  ) : (
+                    'Confirm transaction'
+                  )}
                 </Button>
               )}
-              <Button type="button" variant="outline" disabled={previewActionBusy !== null} onClick={clearVoicePreview}>Clear preview</Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="lg"
+                disabled={previewActionBusy !== null}
+                onClick={clearVoicePreview}
+                className="flex-1 min-w-0 sm:min-w-[140px]"
+              >
+                <X className="h-4 w-4 mr-1" aria-hidden="true" />
+                Cancel
+              </Button>
             </div>
+
+            {voicePreview.state === 'confirmed' && (
+              <div className="rounded-lg border border-forest/10 bg-green-50 p-4 text-sm text-green-800" role="status">
+                <p className="font-medium flex items-center gap-2">
+                  <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-green-100 text-green-700" aria-hidden="true">✓</span>
+                  Transaction confirmed and recorded.
+                </p>
+                {voicePreview.customerId && (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Link
+                      href={`/customers/${voicePreview.customerId}`}
+                      className="inline-flex items-center gap-1.5 text-sm font-medium text-forest underline underline-offset-2 hover:text-forest-dark"
+                    >
+                      <span aria-hidden="true">→</span>
+                      View customer ledger
+                    </Link>
+                    <Button type="button" variant="outline" size="sm" onClick={clearVoicePreview}>
+                      Continue
+                    </Button>
+                  </div>
+                )}
+                <p className="mt-2 text-xs text-green-700">The dashboard and customer list have been updated with the new transaction.</p>
+              </div>
+            )}
           </section>}
         </div>
       </ScrollReveal>
 
-      <section id="financial-summary" tabIndex={-1} aria-labelledby="dashboard-summary-heading">
+<section id="financial-summary" tabIndex={-1} aria-labelledby="dashboard-summary-heading">
         <h2 id="dashboard-summary-heading" className="sr-only">Dashboard summary</h2>
         {summaryState.status === 'error' && (
           <div className="mb-2">
             <PanelError panel="dashboard summary" retry={loadDashboard} focusTarget="financial-summary" retained={Boolean(summary)} message={summaryState.message} />
           </div>
         )}
-        <ScrollReveal className="grid gap-4 min-[375px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-5">
+        <ScrollReveal className="grid grid-cols-1 gap-3 min-[375px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
           {statCards.map((card) => {
             const amount = formatInrAmount(summary?.[card.key]);
             const compactAmount = amount.length > 12;
             return (
-            <Card key={card.key}>
-              <CardHeader className="items-center justify-between space-y-0 px-2 pb-2 text-center sm:px-4">
-                <h3 className={`flex min-h-10 items-center text-sm font-medium tracking-tight ${card.key === 'totalOutstanding' ? 'text-forest' : 'text-muted'}`}>
-                  {card.label}
+            <Card key={card.key} className="relative min-w-0 overflow-hidden p-4">
+              <CardHeader className="flex-row items-start justify-between space-y-0 p-0">
+                <h3 className={`min-h-10 max-w-[9rem] text-sm font-medium leading-5 ${card.key === 'totalOutstanding' ? 'text-forest' : 'text-muted'}`}>
+                  {t(card.labelKey)}
                 </h3>
-                <div className={`h-9 w-9 rounded-md flex items-center justify-center ${card.color}`}>{card.icon}</div>
+                <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] ${card.color}`}>{card.icon}</div>
               </CardHeader>
-              <CardContent className="px-1 text-center">
+              <CardContent className="mt-3 p-0">
                 {summaryState.status === 'loading' && !summary ? (
-                  <div aria-hidden="true" className="flex h-8 items-center justify-center">
-                    <span className="h-4 w-16 max-w-[80%] rounded-full bg-forest/10" />
+                  <div aria-hidden="true" className="flex h-8 items-center">
+                    <span className="h-4 w-20 max-w-[80%] rounded-full bg-forest/10" />
                   </div>
                 ) : (
-                  <p className={`font-bold leading-8 text-forest [overflow-wrap:anywhere] ${compactAmount ? 'text-[clamp(0.75rem,1.5vw,0.9375rem)]' : 'text-2xl min-[375px]:max-sm:text-[clamp(1rem,4vw,1.25rem)]'}`}>
+                  <p className={`font-bold leading-8 text-forest [overflow-wrap:anywhere] ${compactAmount ? 'text-[clamp(0.8125rem,1.5vw,1rem)]' : 'text-[clamp(1.25rem,2vw,1.5rem)]'} ${card.key === 'totalOutstanding' ? 'border-l-2 border-purple pl-3' : ''}`}>
                     {amount}
                   </p>
                 )}
@@ -1269,6 +1525,37 @@ export default function DashboardPage() {
             );
           })}
         </ScrollReveal>
+
+        <ScrollReveal delay={0.05} className="rounded-[14px] border border-forest/10 bg-white p-4 shadow-card sm:p-5">
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] bg-purple/10">
+                <List className="h-5 w-5 text-purple" aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-base font-semibold text-forest">Quick actions</h3>
+                <p className="mt-0.5 text-xs leading-5 text-muted">Open a detailed ledger or customer view</p>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 gap-2 min-[375px]:grid-cols-2 sm:flex sm:flex-wrap">
+              <Link
+                href="/transactions"
+                className="inline-flex items-center gap-1.5 min-h-11 px-4 rounded-lg border border-forest/20 bg-white text-sm font-medium text-forest hover:bg-beige-light hover:border-forest/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest transition-colors"
+              >
+                <List className="h-4 w-4" aria-hidden="true" />
+                View all transactions
+              </Link>
+              <Link
+                href="/customers"
+                className="inline-flex items-center gap-1.5 min-h-11 px-4 rounded-lg border border-forest/20 bg-white text-sm font-medium text-forest hover:bg-beige-light hover:border-forest/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest transition-colors"
+              >
+                <Users className="h-4 w-4" aria-hidden="true" />
+                Manage customers
+              </Link>
+            </div>
+          </div>
+        </ScrollReveal>
+
         {summaryState.status === 'loading' && (
           <p role="status" className={summary ? 'mt-2 text-center text-sm text-muted' : 'sr-only'}>
             {summary ? 'Updating dashboard summary. Showing last loaded amounts.' : 'Loading dashboard summary…'}
@@ -1276,10 +1563,10 @@ export default function DashboardPage() {
         )}
       </section>
 
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-        <ScrollReveal delay={0.1} className="rounded-lg border border-forest/10 bg-white p-6 shadow-soft">
+      <div className="grid min-w-0 grid-cols-1 items-start gap-5 lg:grid-cols-2">
+        <ScrollReveal delay={0.1} className="min-w-0 rounded-[14px] border border-forest/10 bg-white p-4 shadow-card sm:p-5">
           <CardHeader className="flex-row items-center justify-between gap-3 px-0 pt-0">
-            <CardTitle id="customers" tabIndex={-1} className="text-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest">Customers</CardTitle>
+            <CardTitle id="customers" tabIndex={-1} className="text-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest">{t('nav.customers')}</CardTitle>
             <Button ref={addCustomerTrigger} type="button" size="sm" className="shrink-0" disabled={mutationPending || mutationUncertain || financialOperationStatus !== 'idle'} onClick={openCreateCustomer}>
               Add customer
             </Button>
@@ -1300,7 +1587,7 @@ export default function DashboardPage() {
               {customerEditor && (
                 <form
                   aria-labelledby="customer-form-title"
-                  className="space-y-3 rounded-lg border border-forest/15 bg-beige-light p-4"
+                  className="min-w-0 space-y-3 rounded-[10px] border border-forest/15 bg-beige-light p-3 sm:p-4"
                   onSubmit={saveCustomer}
                   onKeyDown={event => {
                     if (event.key !== 'Escape' || mutationPending) return;
@@ -1327,7 +1614,7 @@ export default function DashboardPage() {
                   {customerFormError && !mutationUncertain && <p id="customer-form-error" role="alert" className="text-sm text-forest-dark">{customerFormError}</p>}
                   <div className="flex flex-wrap gap-2">
                     <Button type="submit" disabled={mutationPending || mutationUncertain || financialOperationStatus !== 'idle'}>{mutationPending ? 'Saving…' : customerEditor.mode === 'create' ? 'Save customer' : 'Save changes'}</Button>
-                    <Button type="button" variant="outline" disabled={mutationPending} onClick={() => closeCustomerForm()}>Cancel</Button>
+                    <Button type="button" variant="outline" disabled={mutationPending} onClick={() => closeCustomerForm()}>{t('dashboard.cancel')}</Button>
                   </div>
                 </form>
               )}
@@ -1380,7 +1667,7 @@ export default function DashboardPage() {
               {customerState.status === 'loading' && customers.length > 0 && <p role="status" className="text-sm text-muted">Updating customers. Showing last loaded information.</p>}
               {customerState.status === 'error' && customers.length > 0 && <PanelError panel="customers" retry={loadCustomers} focusTarget="customers" message={customerState.message} retained />}
               {customerState.status === 'loading' && !customers.length ? (
-                <p role="status" className="flex min-h-28 items-center justify-center text-sm text-muted">Loading customers…</p>
+                <p role="status" className="flex min-h-28 items-center justify-center text-sm text-muted">{t('dashboard.loadingCustomers')}</p>
               ) : customerState.status === 'error' && !customers.length ? (
                 <div className="flex min-h-28 items-center justify-center">
                   <PanelError panel="customers" retry={loadCustomers} focusTarget="customers" message={customerState.message} />
@@ -1392,26 +1679,27 @@ export default function DashboardPage() {
                   const outstanding = formatInrAmount(customer.outstandingBalance);
                   return (
                     <div key={customer.id} className="space-y-2">
-                      <div className="rounded-lg border border-forest/10 p-3">
-                        <div className="flex items-center justify-between gap-3 mb-1">
+                      <div className="rounded-[10px] border border-forest/10 p-3">
+                        <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0 break-words">
-                            <p className="font-semibold text-forest text-sm">{customer.name}</p>
-                            <p className="text-xs text-muted [overflow-wrap:anywhere]">{customer.phone || 'No phone saved'}</p>
+                            <p className="text-sm font-semibold leading-5 text-forest">{customer.name}</p>
+                            <p className="mt-0.5 text-xs leading-5 text-muted [overflow-wrap:anywhere]">{customer.phone || 'No phone saved'}</p>
                             {duplicate && <p className="text-xs text-muted [overflow-wrap:anywhere]">Customer ID {customer.id}</p>}
                           </div>
                           <span className="shrink-0 whitespace-nowrap rounded-full bg-purple/10 px-2.5 py-0.5 text-xs font-semibold text-forest">
                             {customer.transactionCount} txns
                           </span>
                         </div>
-                        <div className="flex flex-wrap items-baseline gap-x-1">
+                        <div className="mt-3 flex flex-wrap items-baseline gap-x-1">
                           <span className={`min-w-0 max-w-full font-bold text-forest [overflow-wrap:anywhere] ${outstanding.length > 12 ? 'text-[clamp(0.75rem,3.5vw,1.125rem)]' : 'text-lg'}`}>{outstanding}</span>
                           <span className="text-xs text-muted">outstanding</span>
                         </div>
+                        <div className="mt-3 flex items-center justify-between gap-2 border-t border-forest/10 pt-2">
                           <Button
                           type="button"
-                          variant="link"
+                          variant="outline"
                           size="sm"
-                          className="px-0 underline"
+                          className="min-w-0 sm:min-w-[105px]"
                           aria-label={`View ledger for ${customer.name}${customer.phone ? `, ${customer.phone}` : ''}${duplicate ? `, customer ID ${customer.id}` : ''}`}
                           aria-expanded={isOpen}
                           aria-controls={isOpen ? `customer-ledger-${customer.id}` : undefined}
@@ -1426,10 +1714,11 @@ export default function DashboardPage() {
                         >
                           View ledger
                         </Button>
-                          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+                          <div className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1">
                             <Button type="button" variant="link" size="sm" className="px-0 underline" aria-label={`Edit ${customer.name}${duplicate ? `, customer ID ${customer.id}` : ''}`} disabled={mutationPending || mutationUncertain || financialOperationStatus !== 'idle'} onClick={event => openEditCustomer(customer, event.currentTarget)}>Edit</Button>
                             <Button type="button" variant="link" size="sm" className="px-0 underline" aria-label={`Delete ${customer.name}${customer.phone ? `, ${customer.phone}` : ''}, customer ID ${customer.id}`} disabled={mutationPending || mutationUncertain || financialOperationStatus !== 'idle'} onClick={event => openDeleteConfirmation(customer, event.currentTarget)}>Delete</Button>
                           </div>
+                        </div>
                       </div>
                       {isOpen && <CustomerLedgerDetails key={`${customer.id}-${ledgerRevision}`} customerId={customer.id} onClose={closeLedger} />}
                     </div>
@@ -1447,73 +1736,85 @@ export default function DashboardPage() {
           </CardContent>
         </ScrollReveal>
 
-        <ScrollReveal delay={0.2} className="rounded-lg border border-forest/10 bg-white p-6 shadow-soft">
+        <ScrollReveal delay={0.2} className="min-w-0 rounded-[14px] border border-forest/10 bg-white p-4 shadow-card sm:p-5">
           <CardHeader className="px-0 pt-0">
-            <div className="flex flex-wrap items-center justify-between gap-x-3">
-              <CardTitle id="recent-transactions" tabIndex={-1} className="text-lg">Recent transactions</CardTitle>
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                <Button ref={manualEntryTrigger} type="button" variant="link" size="sm" className="px-0 underline" aria-expanded={manualEntryOpen} aria-controls={manualEntryOpen ? 'manual-entry' : undefined} onClick={() => manualEntryOpen ? cancelManualEntry() : startManualEntry()}>
-                  {manualEntryOpen ? 'Close manual entry' : 'Prepare manual entry'}
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-x-3 sm:gap-y-0">
+              <div className="flex items-center gap-3 min-w-0">
+                <CardTitle id="recent-transactions" tabIndex={-1} className="text-lg truncate">{t('dashboard.recentTransactions')}</CardTitle>
+                <Link
+                  href="/transactions"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-forest underline underline-offset-2 hover:text-forest-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest shrink-0"
+                  aria-label="View all transactions"
+                >
+                  <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                  View all
+                </Link>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button ref={manualEntryTrigger} type="button" variant="link" size="sm" className="px-0 underline shrink-0" aria-expanded={manualEntryOpen} aria-controls={manualEntryOpen ? 'manual-entry' : undefined} onClick={() => manualEntryOpen ? cancelManualEntry() : startManualEntry()}>
+                  {manualEntryOpen ? 'Close' : 'Manual entry'}
                 </Button>
                 <Button
                   ref={historyTrigger}
                   type="button"
                   variant="link"
                   size="sm"
-                  className="px-0 underline"
+                  className="px-0 underline shrink-0"
                   aria-expanded={showHistory}
                   aria-controls={showHistory ? 'transaction-history' : undefined}
                   onClick={event => showHistory ? closeHistory() : openHistory(event.currentTarget)}
                 >
-                  {showHistory ? 'Hide history' : 'View history'}
+                  {showHistory ? 'Hide' : 'History'}
                 </Button>
               </div>
             </div>
           </CardHeader>
           <CardContent className="px-0 pb-0">
-            <div className="space-y-3">
+            <div className="space-y-2.5">
               {manualEntryOpen && (
-                <section id="manual-entry" aria-labelledby={manualReview ? 'manual-entry-review-title' : 'manual-entry-title'} className="space-y-3 rounded-lg border border-forest/15 bg-beige-light p-4" onKeyDown={event => {
+                <section id="manual-entry" aria-labelledby={manualReview ? 'manual-entry-review-title' : 'manual-entry-title'} className="min-w-0 space-y-2.5 rounded-[10px] border border-forest/15 bg-beige-light p-2.5 sm:p-3" onKeyDown={event => {
                   if (event.key !== 'Escape') return;
                   event.preventDefault();
                   event.stopPropagation();
                   cancelManualEntry();
                 }}>
                   {!manualReview ? (
-                    <form onSubmit={openManualReview} className="space-y-3">
+                    <form onSubmit={openManualReview} className="space-y-2.5">
                       <div>
                         <h3 id="manual-entry-title" className="font-semibold text-forest">Prepare a manual entry</h3>
-                        <p className="mt-1 text-sm text-muted">Review the details only. This form does not record or submit a financial transaction.</p>
+                        <p className="mt-0.5 text-xs leading-5 text-muted">This form prepares a review. It does not directly record or submit a financial transaction.</p>
                       </div>
-                      <div className="space-y-1">
+                      <div className="grid min-w-0 grid-cols-1 gap-2.5 sm:grid-cols-2">
+                      <div className="min-w-0 space-y-0.5">
                         <label htmlFor="manual-transaction-type" className="text-sm font-medium text-forest">Transaction type</label>
-                        <select ref={manualTypeField} id="manual-transaction-type" value={manualType} onChange={event => { setManualType(event.target.value as typeof manualType); setManualError(''); }} className="min-h-11 w-full rounded-sm border border-forest/60 bg-white px-3 text-base text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">
+                        <select ref={manualTypeField} id="manual-transaction-type" value={manualType} onChange={event => { setManualType(event.target.value as typeof manualType); setManualError(''); }} className="min-h-10 w-full min-w-0 rounded-sm border border-forest/60 bg-white px-3 text-sm text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">
                           <option value="CREDIT">Credit</option>
                           <option value="PAYMENT">Payment</option>
                           <option value="SALE">Sale</option>
                           <option value="EXPENSE">Expense</option>
                         </select>
                       </div>
-                      <div className="space-y-1">
+                      <div className="min-w-0 space-y-0.5">
                         <label htmlFor="manual-customer" className="text-sm font-medium text-forest">Customer {manualType === 'CREDIT' || manualType === 'PAYMENT' ? <span aria-hidden="true">*</span> : <span className="font-normal text-muted">(optional)</span>}</label>
-                        <select id="manual-customer" value={manualCustomerId} onChange={event => { setManualCustomerId(event.target.value); setManualError(''); }} disabled={customerState.status !== 'success' || customers.length === 0} className="min-h-11 w-full rounded-sm border border-forest/60 bg-white px-3 text-base text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest disabled:opacity-60">
+                        <select id="manual-customer" value={manualCustomerId} onChange={event => { setManualCustomerId(event.target.value); setManualError(''); }} disabled={customerState.status !== 'success' || customers.length === 0} className="min-h-10 w-full min-w-0 rounded-sm border border-forest/60 bg-white px-3 text-sm text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest disabled:opacity-60">
                           <option value="">{customerState.status === 'loading' ? 'Loading customers…' : customers.length ? 'Select a customer' : 'No customers available'}</option>
                           {customers.map(customer => <option key={customer.id} value={customer.id}>{customer.name} · {customer.id}</option>)}
                         </select>
                       </div>
-                      <div className="space-y-1">
+                      <div className="min-w-0 space-y-0.5">
                         <label htmlFor="manual-amount" className="text-sm font-medium text-forest">Amount (₹)</label>
-                        <input id="manual-amount" type="text" inputMode="decimal" autoComplete="off" value={manualAmount} onChange={event => { setManualAmount(event.target.value); setManualError(''); }} aria-describedby="manual-amount-guidance" className="min-h-11 w-full rounded-sm border border-forest/60 bg-white px-3 text-base text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest" />
+                        <input id="manual-amount" type="text" inputMode="decimal" autoComplete="off" value={manualAmount} onChange={event => { setManualAmount(event.target.value); setManualError(''); }} aria-describedby="manual-amount-guidance" className="min-h-10 w-full min-w-0 rounded-sm border border-forest/60 bg-white px-3 text-sm text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest" />
                         <p id="manual-amount-guidance" className="text-xs text-muted">Positive amount; up to two decimal places. No rounding is applied in this review.</p>
                       </div>
-                      <div className="space-y-1">
+                      <div className="min-w-0 space-y-0.5 sm:col-span-2">
                         <label htmlFor="manual-description" className="text-sm font-medium text-forest">Description <span className="font-normal text-muted">(optional)</span></label>
-                        <textarea id="manual-description" rows={2} value={manualDescription} onChange={event => setManualDescription(event.target.value)} className="w-full rounded-sm border border-forest/60 bg-white px-3 py-2 text-base text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest" />
+                        <textarea id="manual-description" rows={1} value={manualDescription} onChange={event => setManualDescription(event.target.value)} className="w-full min-w-0 resize-y rounded-sm border border-forest/60 bg-white px-3 py-1.5 text-sm text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest" />
+                      </div>
                       </div>
                       {manualError && <p role="alert" className="text-sm text-forest-dark">{manualError}</p>}
                       <div className="flex flex-wrap gap-2">
-                        <Button type="submit">Review details</Button>
-                        <Button type="button" variant="outline" onClick={cancelManualEntry}>Cancel draft</Button>
+                        <Button type="submit" size="sm">Review details</Button>
+                        <Button type="button" variant="outline" size="sm" onClick={cancelManualEntry}>Cancel draft</Button>
                       </div>
                     </form>
                   ) : (
