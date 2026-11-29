@@ -1175,10 +1175,13 @@ return (
                 className={`voice-mic-button ${voicePhase === 'listening' ? 'is-listening' : ''} ${voicePhase === 'processing' ? 'is-processing' : ''} ${voicePhase === 'preview' ? 'has-preview' : ''} ${voicePhase === 'error' ? 'has-error' : ''} ${voicePhase === 'starting' ? 'is-starting' : ''}`}
               >
                 <span className="mic-motion flex h-full w-full items-center justify-center">
-                  <Mic aria-hidden="true" className="h-10 w-10" />
+                  <Mic aria-hidden="true" className="h-10 w-10" fill="none" />
                 </span>
               </button>
             </div>
+            {voicePhase === 'idle' && (
+              <p className="text-xs text-muted">Tap to speak</p>
+            )}
 
             <div className="voice-status" role="status" aria-live="polite" aria-atomic="true">
               {voicePhase === 'listening' && (

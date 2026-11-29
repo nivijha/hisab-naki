@@ -188,6 +188,11 @@
     transition: color 200ms ease-out;
   }
 
+  .voice-mic-button svg * {
+    fill: none;
+    stroke: currentColor;
+  }
+
   .voice-mic-button:focus-visible {
     outline: 2px solid var(--forest);
     outline-offset: 2px;
