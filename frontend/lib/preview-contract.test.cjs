@@ -25,7 +25,7 @@ const { normalizeTransactionPreview, isSupportedPreviewWrite } = loadTypeScript(
 const base = {
   id: 'preview-1', businessId: 'business-alpha', intent: 'ADD_CREDIT', customerName: 'Raju',
   customerId: 'cust-1',
-  amount: 450.5, type: 'CREDIT', description: 'Goods', confidence: 0.9, missingFields: [],
+  amount: '450.50', type: 'CREDIT', description: 'Goods', confidence: 0.9, missingFields: [],
   customerResolution: { status: 'matched', requestedName: 'Raju', customerId: 'cust-1', customerName: 'Raju', candidates: [{ id: 'cust-1', name: 'Raju', phone: null }] },
   readyForConfirmation: true, state: 'pending', createdAt: '2026-11-22T10:00:00.000Z',
 };
@@ -33,14 +33,14 @@ const base = {
 test('validates a complete credit preview and preserves the exact server amount', () => {
   const preview = normalizeTransactionPreview(base, 'business-alpha');
   assert.ok(preview);
-  assert.equal(preview.amount, 450.5);
+  assert.equal(preview.amount, '450.50');
   assert.equal(isSupportedPreviewWrite(preview), true);
 });
 
 test('formats voice paise without modifying the parsed amount', () => {
-  const preview = normalizeTransactionPreview({ ...base, amount: 25.5 }, 'business-alpha');
+  const preview = normalizeTransactionPreview({ ...base, amount: '25.50' }, 'business-alpha');
   assert.equal(inr.formatInrAmount(preview.amount), '₹25.50');
-  assert.equal(preview.amount, 25.5);
+  assert.equal(preview.amount, '25.50');
 });
 
 test('accepts explicit mocked repayment, sale, and expense preview types', () => {
@@ -50,6 +50,7 @@ test('accepts explicit mocked repayment, sale, and expense preview types', () =>
       ...base,
       intent,
       type,
+      ...(intent === 'RECORD_PAYMENT' || intent === 'ADD_EXPENSE' ? { paymentMethod: 'CASH' } : {}),
       ...(needsCustomer
         ? { customerId: 'cust-1', customerResolution: { status: 'matched', requestedName: 'Raju', customerId: 'cust-1', customerName: 'Raju', candidates: [{ id: 'cust-1', name: 'Raju', phone: null }] } }
         : { customerResolution: { status: 'not_required', candidates: [] } }),
@@ -69,8 +70,28 @@ test('keeps incomplete and read-only previews non-confirmable', () => {
   assert.equal(isSupportedPreviewWrite(readOnly), false);
 });
 
+test('accepts clarification previews without exposing them as confirmable writes', () => {
+  const preview = normalizeTransactionPreview({
+    ...base,
+    intent: 'CLARIFICATION_REQUIRED',
+    type: undefined,
+    readyForConfirmation: false,
+    confidence: 0,
+    missingFields: ['transactionType'],
+    amount: '0',
+    originalTranscript: 'Ravi ko 0 rupaye diye',
+    clarificationOptions: ['ADD_CREDIT', 'ADD_EXPENSE'],
+    customerResolution: undefined,
+  }, 'business-alpha');
+  assert.ok(preview);
+  assert.equal(preview.intent, 'CLARIFICATION_REQUIRED');
+  assert.equal(preview.amount, '0');
+  assert.equal(preview.originalTranscript, 'Ravi ko 0 rupaye diye');
+  assert.equal(isSupportedPreviewWrite(preview), false);
+});
+
 test('rejects malformed, unsafe, and cross-business preview data', () => {
-  for (const amount of [NaN, 0, -1, 0.001, 25.555, 2 ** 46, '25.50']) {
+  for (const amount of [NaN, -1, 0.001, 25.555, 2 ** 46, '25.555']) {
     assert.equal(normalizeTransactionPreview({ ...base, amount }, 'business-alpha'), null);
   }
   assert.equal(normalizeTransactionPreview({ ...base, confidence: 1.2 }, 'business-alpha'), null);

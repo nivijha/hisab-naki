@@ -37,7 +37,7 @@ function makeParsed(overrides: Partial<ParsedIntent> = {}): ParsedIntent {
   return {
     intent: 'ADD_CREDIT',
     customerName: 'Raju',
-    amount: 500,
+    amount: '500',
     description: 'Udhaar',
     confidence: 0.9,
     missingFields: [],
@@ -51,7 +51,102 @@ describe('preview service', () => {
     const second = await interpretTranscript('Raju ko 500 rupaye udhaar diya.');
     assert.deepStrictEqual(first, second);
     assert.strictEqual(first.intent, 'ADD_CREDIT');
-    assert.strictEqual(first.amount, 500);
+    assert.strictEqual(first.amount, '500');
+  });
+
+  it('creates a non-confirmable clarification preview without discarding extracted details', async () => {
+    const service = createPreviewService(new InMemoryPreviewStore());
+    const transcript = 'Ravi ko 1000 rupaye diye';
+    const preview = await service.createPreviewFromTranscript(transcript, CONTEXT);
+
+    assert.strictEqual(preview.intent, 'CLARIFICATION_REQUIRED');
+    assert.strictEqual(preview.customerName, 'Ravi');
+    assert.strictEqual(preview.amount, '1000');
+    assert.strictEqual(preview.originalTranscript, transcript);
+    assert.ok(preview.description);
+    assert.ok(preview.missingFields.includes('transactionType'));
+    assert.deepStrictEqual(preview.clarificationOptions, ['ADD_CREDIT', 'ADD_EXPENSE']);
+    assert.strictEqual(preview.readyForConfirmation, false);
+
+    let commitCalls = 0;
+    const blocked = await service.confirmPreview(
+      preview.id,
+      async () => { commitCalls += 1; return {}; },
+      CONTEXT
+    );
+    assert.strictEqual(blocked.ok, false);
+    if (!blocked.ok) assert.strictEqual(blocked.code, 'CLARIFICATION_REQUIRED');
+    assert.strictEqual(commitCalls, 0);
+  });
+
+  it('resolving to credit updates the preview but requires explicit confirmation to save', async () => {
+    const service = createPreviewService(new InMemoryPreviewStore(), {
+      resolveCustomerForVoice: async () => ({
+        status: 'matched',
+        match: { id: 'cust-ravi', name: 'Ravi', phone: null },
+        matches: [{ id: 'cust-ravi', name: 'Ravi', phone: null }],
+      }),
+    });
+    const preview = await service.createPreviewFromTranscript('Ravi ko 1000 rupaye diye', CONTEXT);
+    const calls: CreateTransactionInput[] = [];
+    const committer: TransactionCommitter = async (input) => { calls.push(input); return {}; };
+
+    const resolved = await service.resolveClarificationForPreview(preview.id, CONTEXT, {
+      transactionType: 'ADD_CREDIT',
+    });
+    assert.strictEqual(resolved.ok, true);
+    assert.strictEqual(calls.length, 0);
+    if (!resolved.ok) return;
+    assert.strictEqual(resolved.preview.intent, 'ADD_CREDIT');
+    assert.strictEqual(resolved.preview.type, 'CREDIT');
+    assert.strictEqual(resolved.preview.readyForConfirmation, true);
+    assert.strictEqual(resolved.preview.state, 'pending');
+
+    const confirmed = await service.confirmPreview(preview.id, committer, CONTEXT);
+    assert.strictEqual(confirmed.ok, true);
+    assert.strictEqual(calls.length, 1);
+    assert.strictEqual(calls[0].amount, '1000');
+    assert.strictEqual(calls[0].type, 'CREDIT');
+  });
+
+  it('resolving to expense requires a payment method before confirmation and omits customer fields', async () => {
+    const service = createPreviewService(new InMemoryPreviewStore());
+    const preview = await service.createPreviewFromTranscript('Ravi ko 1000 rupaye diye', CONTEXT);
+    const calls: CreateTransactionInput[] = [];
+    const committer: TransactionCommitter = async (input) => { calls.push(input); return {}; };
+
+    const selected = await service.resolveClarificationForPreview(preview.id, CONTEXT, {
+      transactionType: 'ADD_EXPENSE',
+    });
+    assert.strictEqual(selected.ok, true);
+    assert.strictEqual(calls.length, 0);
+    if (!selected.ok) return;
+    assert.strictEqual(selected.preview.intent, 'ADD_EXPENSE');
+    assert.strictEqual(selected.preview.type, 'EXPENSE');
+    assert.ok(selected.preview.missingFields.includes('paymentMethod'));
+    assert.strictEqual(selected.preview.readyForConfirmation, false);
+
+    const blocked = await service.confirmPreview(preview.id, committer, CONTEXT);
+    assert.strictEqual(blocked.ok, false);
+    assert.strictEqual(calls.length, 0);
+
+    const withMethod = await service.resolveClarificationForPreview(preview.id, CONTEXT, {
+      paymentMethod: 'UPI',
+    });
+    assert.strictEqual(withMethod.ok, true);
+    if (!withMethod.ok) return;
+    assert.strictEqual(withMethod.preview.readyForConfirmation, true);
+    assert.strictEqual(withMethod.preview.paymentMethod, 'UPI');
+
+    const confirmed = await service.confirmPreview(preview.id, committer, CONTEXT);
+    assert.strictEqual(confirmed.ok, true);
+    assert.strictEqual(calls.length, 1);
+    assert.strictEqual(calls[0].amount, '1000');
+    assert.strictEqual(calls[0].type, 'EXPENSE');
+    assert.strictEqual(calls[0].paymentMethod, 'UPI');
+    assert.strictEqual(calls[0].customerId, undefined);
+    assert.strictEqual(calls[0].customerName, undefined);
+    assert.strictEqual(calls[0].description, 'Payment to Ravi');
   });
 
   it('2. a valid preview can be generated', async () => {
@@ -66,7 +161,7 @@ describe('preview service', () => {
     assert.strictEqual(preview.intent, 'ADD_CREDIT');
     assert.strictEqual(preview.customerName, 'Raju');
     assert.strictEqual(preview.customerId, 'cust-1');
-    assert.strictEqual(preview.amount, 500);
+    assert.strictEqual(preview.amount, '500');
     assert.strictEqual(preview.type, 'CREDIT');
     assert.strictEqual(preview.confidence, 0.9);
     assert.strictEqual(preview.state, 'pending');
@@ -165,6 +260,7 @@ describe('preview service', () => {
       resolveCustomerForVoice: async () => ({ status: 'unknown', matches: [] }),
       createCustomerForVoice: async () => ({ ok: true, customer: makeCustomer({ id: 'cust-new', name: 'Raju' }), created: true }),
     });
+
     const preview = await service.createPreviewFromTranscript('Raju ko 500 udhaar diya', CONTEXT);
     let commitCalls = 0;
     const created = await service.createCustomerForPreview(preview.id, CONTEXT);
@@ -176,6 +272,90 @@ describe('preview service', () => {
       assert.strictEqual(created.preview.readyForConfirmation, true);
       assert.strictEqual(created.preview.state, 'pending');
     }
+  });
+
+  it('clarification updates are business-scoped and respect preview expiry', async () => {
+    let now = Date.parse('2026-01-01T00:00:00.000Z');
+    const service = createPreviewService(new InMemoryPreviewStore(), {
+      ttlMs: 1000,
+      now: () => now,
+    });
+    const preview = await service.createPreviewFromTranscript('Ravi ko 1000 rupaye diye', CONTEXT);
+    const crossBusiness = await service.resolveClarificationForPreview(
+      preview.id,
+      OTHER_CONTEXT,
+      { transactionType: 'ADD_CREDIT' }
+    );
+    assert.strictEqual(crossBusiness.ok, false);
+    if (!crossBusiness.ok) assert.strictEqual(crossBusiness.code, 'INVALID_PREVIEW');
+
+    now += 1000;
+    const expired = await service.resolveClarificationForPreview(
+      preview.id,
+      CONTEXT,
+      { transactionType: 'ADD_CREDIT' }
+    );
+    assert.strictEqual(expired.ok, false);
+    if (!expired.ok) assert.strictEqual(expired.code, 'EXPIRED');
+  });
+
+  it('returns EXPIRED when customer resolution finishes after a clarification preview expires', async () => {
+    let now = Date.parse('2026-01-01T00:00:00.000Z');
+    const service = createPreviewService(new InMemoryPreviewStore(), {
+      ttlMs: 1000,
+      now: () => now,
+      resolveCustomerForVoice: async () => {
+        now += 1000;
+        const customer = { id: 'cust-ravi', name: 'Ravi', phone: null };
+        return { status: 'matched', match: customer, matches: [customer] };
+      },
+    });
+    const preview = await service.createPreviewFromTranscript('Ravi ko 1000 rupaye diye', CONTEXT);
+    const result = await service.resolveClarificationForPreview(
+      preview.id,
+      CONTEXT,
+      { transactionType: 'ADD_CREDIT' }
+    );
+
+    assert.strictEqual(result.ok, false);
+    if (!result.ok) assert.strictEqual(result.code, 'EXPIRED');
+  });
+
+  it('revalidates selected transaction details through the existing Zod schema', async () => {
+    const store = new InMemoryPreviewStore();
+    const service = createPreviewService(store);
+    const preview = service.createPreview(makeParsed({
+      intent: 'ADD_SALE',
+      amount: '500',
+      missingFields: [],
+    }), CONTEXT);
+    store.save({
+      ...preview,
+      customerId: 'cust-1',
+      customerResolution: {
+        status: 'matched',
+        requestedName: 'Raju',
+        customerId: 'cust-1',
+        customerName: 'Raju',
+        candidates: [{ id: 'cust-1', name: 'Raju', phone: null }],
+      },
+      missingFields: [],
+      readyForConfirmation: true,
+    });
+    let commitCalls = 0;
+    const result = await service.confirmPreview(
+      preview.id,
+      async () => { commitCalls += 1; return {}; },
+      CONTEXT
+    );
+
+    assert.strictEqual(result.ok, false);
+    if (!result.ok) {
+      assert.strictEqual(result.code, 'MISSING_FIELDS');
+      assert.match(result.message, /saleMode/);
+    }
+    assert.strictEqual(commitCalls, 0);
+    assert.strictEqual(service.getPreview(preview.id, CONTEXT)?.state, 'pending');
   });
 
   it('ADD_CUSTOMER intent requires explicit approval and never confirms as financial tx', async () => {
@@ -203,7 +383,7 @@ describe('preview service', () => {
       createdByUserId: CONTEXT.createdByUserId,
       customerId: 'cust-1',
       customerName: 'Raju',
-      amount: 500,
+      amount: '500',
       type: 'CREDIT',
       description: 'Udhaar',
       idempotencyKey: `preview:${preview.id}`,
@@ -269,13 +449,13 @@ describe('preview service', () => {
   it('confirming does not accept arbitrary client details (only preview id plus tenant context)', async () => {
     const store = new InMemoryPreviewStore();
     const service = createPreviewService(store);
-    const preview = service.createPreview(makeParsed({ amount: 500 }), CONTEXT);
+    const preview = service.createPreview(makeParsed({ amount: '500' }), CONTEXT);
     store.save({ ...preview, customerId: 'cust-1', customerResolution: { status: 'matched', requestedName: 'Raju', customerId: 'cust-1', customerName: 'Raju', candidates: [{ id: 'cust-1', name: 'Raju', phone: null }] }, missingFields: [], readyForConfirmation: true });
     const calls: CreateTransactionInput[] = [];
     const committer: TransactionCommitter = async (input) => { calls.push(input); return {}; };
     await service.confirmPreview(preview.id, committer, CONTEXT);
     assert.strictEqual(calls.length, 1);
-    assert.strictEqual(calls[0].amount, 500, 'committed amount must come from the preview');
+    assert.strictEqual(calls[0].amount, '500', 'committed amount must come from the preview');
     assert.strictEqual(calls[0].businessId, CONTEXT.businessId);
     assert.strictEqual(calls[0].createdByUserId, CONTEXT.createdByUserId);
     assert.strictEqual(calls[0].customerId, 'cust-1');

@@ -15,6 +15,8 @@ export const READ_INTENTS = [
 ] as const;
 
 export type TransactionType = 'CREDIT' | 'PAYMENT' | 'SALE' | 'EXPENSE';
+export type PreviewPaymentMethod = 'CASH' | 'UPI' | 'BANK_TRANSFER' | 'OTHER';
+export type ClarificationTransactionType = 'ADD_CREDIT' | 'ADD_EXPENSE';
 
 export type PreviewTenantContext = {
   businessId: string;
@@ -48,9 +50,12 @@ export type TransactionPreview = {
   intent: ParsedIntent['intent'];
   customerName?: string;
   customerId?: string;
-  amount?: number;
+  amount?: string;
   type?: TransactionType;
+  paymentMethod?: PreviewPaymentMethod;
   description?: string;
+  originalTranscript?: string;
+  clarificationOptions?: ClarificationTransactionType[];
   confidence: number;
   missingFields: string[];
   customerResolution?: CustomerResolution;

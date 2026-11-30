@@ -4,11 +4,14 @@ import { interpretTranscript } from '../ai/intentService.js';
 import type { CreateTransactionInput } from '../ledger/transactionService.js';
 import { createCustomerForVoice, resolveCustomerForVoice } from '../ledger/customerService.js';
 import { HttpError } from '../../middleware/authenticate.js';
+import { createTransactionSchema } from '../../schemas/transaction.js';
 import { PreviewStoreFullError } from './previewStore.js';
 import {
   READ_INTENTS,
   WRITE_INTENTS,
   type CustomerResolution,
+  type ClarificationTransactionType,
+  type PreviewPaymentMethod,
   type PreviewStore,
   type PreviewTenantContext,
   type TransactionPreview,
@@ -53,6 +56,33 @@ function intentRequiresCustomer(intent: ParsedIntent['intent']): boolean {
   return ['ADD_CREDIT', 'RECORD_PAYMENT', 'GET_BALANCE', 'GET_CUSTOMER_TRANSACTIONS', 'ADD_CUSTOMER'].includes(intent);
 }
 
+function intentRequiresPaymentMethod(intent: ParsedIntent['intent']): boolean {
+  return intent === 'RECORD_PAYMENT' || intent === 'ADD_EXPENSE';
+}
+
+function isValidPositiveAmount(amount: string | undefined): boolean {
+  if (!amount || !/^(?:0|[1-9]\d*)(?:\.\d{1,2})?$/.test(amount)) return false;
+  const [whole, fraction = ''] = amount.split('.');
+  if (whole.length > 12) return false;
+  return !/^0+$/.test(whole) || /[1-9]/.test(fraction);
+}
+
+function transactionInputForPreview(preview: TransactionPreview): CreateTransactionInput {
+  return {
+    businessId: preview.businessId,
+    createdByUserId: preview.createdByUserId,
+    ...(preview.type === 'EXPENSE' ? {} : {
+      customerId: preview.customerId,
+      customerName: preview.customerName,
+    }),
+    amount: preview.amount ?? '0',
+    type: preview.type as TransactionType,
+    ...(preview.paymentMethod ? { paymentMethod: preview.paymentMethod } : {}),
+    description: preview.description,
+    idempotencyKey: `preview:${preview.id}`,
+  };
+}
+
 function isFinancialWriteIntent(intent: ParsedIntent['intent']): boolean {
   return isWriteIntent(intent);
 }
@@ -89,6 +119,7 @@ function customerResolutionForParsed(parsed: ParsedIntent): CustomerResolution |
       requiresCustomerCreationApproval: Boolean(parsed.customerName),
     };
   }
+  if (parsed.intent === 'CLARIFICATION_REQUIRED') return undefined;
   if (!intentRequiresCustomer(parsed.intent)) return { status: 'not_required', candidates: [] };
   if (!parsed.customerName) return undefined;
   return { status: 'unknown', requestedName: parsed.customerName, candidates: [], requiresCustomerCreationApproval: true };
@@ -102,6 +133,10 @@ function withCustomerResolution(
   const missing = new Set(preview.missingFields);
   missing.delete('customerResolution');
   missing.delete('customerId');
+  if (preview.intent === 'CLARIFICATION_REQUIRED') missing.add('transactionType');
+  else missing.delete('transactionType');
+  if (intentRequiresPaymentMethod(preview.intent) && !preview.paymentMethod) missing.add('paymentMethod');
+  else missing.delete('paymentMethod');
 
   let customerId = preview.customerId;
   let customerName = preview.customerName;
@@ -123,11 +158,15 @@ function withCustomerResolution(
     resolution?.status === 'created' ||
     resolution?.status === 'not_required';
 
+  const customerFieldsReady =
+    (!intentRequiresCustomer(preview.intent) && preview.intent !== 'ADD_SALE') ||
+    Boolean(customerName && customerId && customerReady);
   const readyForConfirmation =
     isFinancialWriteIntent(preview.intent) &&
     preview.confidence > 0 &&
     missing.size === 0 &&
-    Boolean(type && customerName && preview.amount && customerReady && customerId);
+    Boolean(type && isValidPositiveAmount(preview.amount) && customerFieldsReady
+      && (!intentRequiresPaymentMethod(preview.intent) || preview.paymentMethod));
 
   return {
     ...preview,
@@ -155,7 +194,12 @@ export function buildPreview(
     customerName: parsed.customerName,
     amount: parsed.amount,
     type,
+    paymentMethod: parsed.paymentMethod,
     description: parsed.description,
+    originalTranscript: parsed.originalTranscript,
+    clarificationOptions: parsed.intent === 'CLARIFICATION_REQUIRED'
+      ? ['ADD_CREDIT', 'ADD_EXPENSE']
+      : undefined,
     confidence: parsed.confidence,
     missingFields: parsed.missingFields,
     readyForConfirmation: false,
@@ -356,6 +400,129 @@ export function createPreviewService(store: PreviewStore, options: PreviewServic
     return { ok: true, preview: updated };
   }
 
+  async function resolveClarificationForPreview(
+    id: string,
+    context: PreviewTenantContext,
+    selection: { transactionType?: ClarificationTransactionType; paymentMethod?: PreviewPaymentMethod }
+  ): Promise<PreviewResult> {
+    const preview = store.get(id);
+    if (!preview || !isOwnedBy(preview, context)) {
+      return { ok: false, code: 'INVALID_PREVIEW', message: 'Invalid or unknown preview.' };
+    }
+    if (isExpired(preview)) {
+      return { ok: false, code: 'EXPIRED', message: 'Preview has expired.' };
+    }
+    if (preview.state !== 'pending') {
+      return { ok: false, code: 'NOT_CANCELLABLE', message: 'Preview cannot be updated.' };
+    }
+
+    let intent = preview.intent;
+    if (intent === 'CLARIFICATION_REQUIRED') {
+      if (!selection.transactionType) {
+        return { ok: false, code: 'MISSING_FIELDS', message: 'A transaction type must be selected.' };
+      }
+      intent = selection.transactionType;
+    } else if (selection.transactionType && selection.transactionType !== intent) {
+      return { ok: false, code: 'INVALID_INTENT', message: 'The selected transaction type does not match this preview.' };
+    } else if (!intentRequiresPaymentMethod(intent)) {
+      return { ok: false, code: 'NOT_READY', message: 'This preview does not require transaction clarification.' };
+    }
+
+    if (selection.paymentMethod && !intentRequiresPaymentMethod(intent)) {
+      return { ok: false, code: 'INVALID_INTENT', message: 'Payment method is not valid for this transaction type.' };
+    }
+
+    const isTypeResolution = preview.intent === 'CLARIFICATION_REQUIRED';
+    const missingFields = preview.missingFields.filter((field) =>
+      field !== 'transactionType'
+      && field !== 'intent'
+      && (intentRequiresCustomer(intent) || !['customerName', 'customerId', 'customerResolution'].includes(field))
+    );
+    if (intentRequiresPaymentMethod(intent) && !selection.paymentMethod && !preview.paymentMethod) {
+      if (!missingFields.includes('paymentMethod')) missingFields.push('paymentMethod');
+    } else {
+      const methodIndex = missingFields.indexOf('paymentMethod');
+      if (methodIndex >= 0) missingFields.splice(methodIndex, 1);
+    }
+
+    let description = preview.description;
+    if (intent === 'ADD_EXPENSE' && preview.customerName && (!description || description === 'Ledger update')) {
+      description = `Payment to ${preview.customerName}`;
+    }
+
+    let updated: TransactionPreview = {
+      ...preview,
+      intent,
+      type: intentToTransactionType[intent],
+      paymentMethod: selection.paymentMethod ?? preview.paymentMethod,
+      description,
+      confidence: 0.9,
+      clarificationOptions: undefined,
+      missingFields,
+      customerResolution: !isTypeResolution
+        ? preview.customerResolution
+        : intentRequiresCustomer(intent)
+        ? {
+            status: 'unknown',
+            requestedName: preview.customerName,
+            candidates: [],
+            requiresCustomerCreationApproval: Boolean(preview.customerName),
+          }
+        : { status: 'not_required', candidates: [] },
+      readyForConfirmation: false,
+    };
+
+    if (!intentRequiresCustomer(intent)) {
+      updated = withCustomerResolution(updated, updated.customerResolution, {
+        intent,
+        confidence: updated.confidence,
+        missingFields: updated.missingFields,
+        customerName: updated.customerName,
+        amount: updated.amount,
+        description: updated.description,
+        paymentMethod: updated.paymentMethod,
+      });
+      store.save(updated);
+      return { ok: true, preview: updated };
+    }
+
+    if (!isTypeResolution) {
+      updated = withCustomerResolution(updated, updated.customerResolution, {
+        intent,
+        confidence: updated.confidence,
+        missingFields: updated.missingFields,
+        customerName: updated.customerName,
+        amount: updated.amount,
+        description: updated.description,
+        paymentMethod: updated.paymentMethod,
+      });
+      store.save(updated);
+      return { ok: true, preview: updated };
+    }
+
+    store.save(updated);
+    const parsed: ParsedIntent = {
+      intent,
+      customerName: updated.customerName,
+      amount: updated.amount,
+      originalTranscript: updated.originalTranscript,
+      paymentMethod: updated.paymentMethod,
+      description: updated.description,
+      confidence: updated.confidence,
+      missingFields: updated.missingFields,
+    };
+    const resolved = await resolvePreviewCustomer(updated, parsed, context);
+    const current = store.get(id);
+    if (!current || current.state !== 'pending' || current.intent !== intent) {
+      return { ok: false, code: 'NOT_CANCELLABLE', message: 'Preview cannot be updated.' };
+    }
+    if (isExpired(current)) {
+      return { ok: false, code: 'EXPIRED', message: 'Preview has expired.' };
+    }
+    store.save(resolved);
+    return { ok: true, preview: resolved };
+  }
+
   function getPreview(id: string, context: PreviewTenantContext): TransactionPreview | undefined {
     const result = getPreviewResult(id, context);
     return result.ok ? result.preview : undefined;
@@ -441,6 +608,9 @@ export function createPreviewService(store: PreviewStore, options: PreviewServic
     if (preview.intent === 'ADD_CUSTOMER') {
       return { ok: false, code: 'READ_ONLY_INTENT', message: 'Customer creation requires explicit approval before any transaction can be confirmed.' };
     }
+    if (preview.intent === 'CLARIFICATION_REQUIRED') {
+      return { ok: false, code: 'CLARIFICATION_REQUIRED', message: 'Select a transaction type before confirming this preview.' };
+    }
     if (isReadIntent(preview.intent)) {
       return { ok: false, code: 'READ_ONLY_INTENT', message: 'Read-only intents cannot be committed.' };
     }
@@ -461,12 +631,13 @@ export function createPreviewService(store: PreviewStore, options: PreviewServic
     }
 
     const revalidationMissing: string[] = [];
-    if (!preview.customerName) revalidationMissing.push('customerName');
+    if (intentRequiresCustomer(preview.intent) && !preview.customerName) revalidationMissing.push('customerName');
     if (intentRequiresCustomer(preview.intent) && !preview.customerId) revalidationMissing.push('customerId');
-    if (preview.amount === undefined || preview.amount === null || preview.amount <= 0) {
+    if (!isValidPositiveAmount(preview.amount)) {
       revalidationMissing.push('amount');
     }
     if (!preview.type) revalidationMissing.push('type');
+    if (intentRequiresPaymentMethod(preview.intent) && !preview.paymentMethod) revalidationMissing.push('paymentMethod');
 
     if (revalidationMissing.length > 0) {
       return {
@@ -478,6 +649,19 @@ export function createPreviewService(store: PreviewStore, options: PreviewServic
 
     if (!preview.readyForConfirmation) {
       return { ok: false, code: 'NOT_READY', message: 'Preview is not ready for confirmation.' };
+    }
+
+    const commitInput = transactionInputForPreview(preview);
+    const validation = createTransactionSchema.safeParse(commitInput);
+    if (!validation.success) {
+      const missing = [...new Set(validation.error.issues.map((issue) =>
+        issue.path.length > 0 ? issue.path.join('.') : 'transaction'
+      ))];
+      return {
+        ok: false,
+        code: 'MISSING_FIELDS',
+        message: `Cannot confirm preview. Invalid or missing: ${missing.join(', ')}.`,
+      };
     }
 
     // Atomic claim: pending -> confirming. Only one caller can succeed.
@@ -493,16 +677,7 @@ export function createPreviewService(store: PreviewStore, options: PreviewServic
     }
 
     try {
-      const result = await committer({
-        businessId: claimed.businessId,
-        createdByUserId: claimed.createdByUserId,
-        customerId: claimed.customerId,
-        customerName: claimed.customerName as string,
-        amount: claimed.amount as number,
-        type: claimed.type as TransactionType,
-        description: claimed.description,
-        idempotencyKey: `preview:${claimed.id}`,
-      });
+      const result = await committer(transactionInputForPreview(claimed));
 
       // Confirm only after the commit succeeds.
       const confirmed = store.complete(id) ?? { ...claimed, state: 'confirmed' as const };
@@ -529,5 +704,6 @@ export function createPreviewService(store: PreviewStore, options: PreviewServic
     confirmPreview,
     resolveCustomerForPreview,
     createCustomerForPreview,
+    resolveClarificationForPreview,
   };
 }

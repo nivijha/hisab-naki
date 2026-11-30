@@ -31,6 +31,7 @@ function statusForCode(code: string): number {
     CONFIRMATION_IN_PROGRESS: 409,
     NOT_CANCELLABLE: 409,
     CONTEXT_MISMATCH: 409,
+    CLARIFICATION_REQUIRED: 400,
     READ_ONLY_INTENT: 400,
     INVALID_INTENT: 400,
     LOW_CONFIDENCE: 400,
@@ -106,6 +107,18 @@ export function createPreviewController(services: PreviewControllerServices = de
     return respondWithResult(res, await services.previewService.createCustomerForPreview(id, context, typeof name === 'string' ? name : undefined));
   }
 
+  async function resolveClarificationHandler(req: Request, res: Response) {
+    const { businessId, userId } = requireAuth(req);
+    const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id ?? '';
+    const context: PreviewTenantContext = { businessId, createdByUserId: userId };
+    const { transactionType, paymentMethod } = req.body ?? {};
+    return respondWithResult(res, await services.previewService.resolveClarificationForPreview(
+      id,
+      context,
+      { transactionType, paymentMethod }
+    ));
+  }
+
   async function confirmPreviewHandler(req: Request, res: Response) {
     const { businessId, userId } = requireAuth(req);
     const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id ?? '';
@@ -125,6 +138,7 @@ export function createPreviewController(services: PreviewControllerServices = de
     cancelPreviewHandler,
     resolveCustomerHandler,
     createCustomerHandler,
+    resolveClarificationHandler,
     confirmPreviewHandler,
   };
 }

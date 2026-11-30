@@ -6,7 +6,7 @@ import { TEST_AUTH, makeReq, makeRes } from '../helpers/http.js';
 type PreviewTenantContextMock = { businessId: string; createdByUserId: string };
 
 function makeServices(preview: Record<string, unknown> | null = null) {
-  const calls: Record<string, unknown[][]> = { create: [], confirm: [], get: [], cancel: [] };
+  const calls: Record<string, unknown[][]> = { create: [], confirm: [], get: [], cancel: [], clarify: [] };
   const defaultPreview = preview ?? {
     id: 'preview-1',
     businessId: 'biz-1',
@@ -37,6 +37,10 @@ function makeServices(preview: Record<string, unknown> | null = null) {
           return { ok: false, code: 'INVALID_PREVIEW', message: 'Invalid or unknown preview.' };
         }
         return { ok: true, preview: { ...defaultPreview, state: 'cancelled' } };
+      },
+      resolveClarificationForPreview: async (...args: unknown[]) => {
+        calls.clarify.push(args);
+        return { ok: true, preview: defaultPreview };
       },
       confirmPreview: async (...args: unknown[]) => {
         calls.confirm.push(args);
@@ -100,6 +104,26 @@ describe('preview controller - tenant context', () => {
     assert.strictEqual(calls.confirm[0][0], 'preview-1');
     assert.deepStrictEqual(calls.confirm[0][2], { businessId: 'biz-1', createdByUserId: 'user-1' });
     assert.strictEqual(typeof calls.confirm[0][1], 'function', 'committer provided');
+  });
+
+  it('clarification resolution passes the selected option and authenticated context', async () => {
+    const { services, calls } = makeServices();
+    const controller = createPreviewController(services);
+
+    await controller.resolveClarificationHandler(
+      makeReq({
+        auth: TEST_AUTH,
+        params: { id: 'preview-1' },
+        body: { transactionType: 'ADD_CREDIT' },
+      }),
+      makeRes()
+    );
+
+    assert.deepStrictEqual(calls.clarify[0], [
+      'preview-1',
+      { businessId: 'biz-1', createdByUserId: 'user-1' },
+      { transactionType: 'ADD_CREDIT', paymentMethod: undefined },
+    ]);
   });
 
   it('a preview belonging to another business is not retrievable', async () => {
