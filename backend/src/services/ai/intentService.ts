@@ -18,7 +18,24 @@ export type ParsedIntent = {
   description?: string;
   confidence: number;
   missingFields: string[];
+  // Optional spoken language metadata (EN, HI, ROMAN_HI, HINGLISH, MIXED)
+  spokenLanguage?: 'EN' | 'HI' | 'ROMAN_HI' | 'HINGLISH' | 'MIXED';
 };
+
+// Simple spoken language detection (EN, HI, ROMAN_HI, HINGLISH, MIXED)
+function detectSpokenLanguage(text: string): 'EN' | 'HI' | 'ROMAN_HI' | 'HINGLISH' | 'MIXED' | undefined {
+  const hasDevanagari = /[\u0900-\u097F]/.test(text);
+  const lower = text.toLowerCase();
+  const englishIndicators = [/\b(payment|paid|receive|cash|upi|bank|sale|expense|balance|today|transaction)\b/];
+  const hindiIndicators = [/\b(udhaar|udhar|क्रेडिट|भुगतान|जमा|बिक्री|खर्चा|बकाया|हिसाब)\b/, /\b(\d+|zero|ek|do|teen|char|paanch|chhe|saat|aath|nau|das|gyarah|barah|chaudah|pandrah|solah|satarah|atharah|unnis|bees|tees|chalis|pachas|saath|sattar|assi|nabbe)\b/];
+  const hasEnglish = englishIndicators.some(r => r.test(lower));
+  const hasHindi = hindiIndicators.some(r => r.test(lower));
+  if (hasDevanagari) return 'HI';
+  if (hasHindi && hasEnglish) return 'HINGLISH';
+  if (hasHindi) return 'ROMAN_HI';
+  if (hasEnglish) return 'EN';
+  return undefined;
+}
 
 const HINGLISH_NUMBER_WORDS: Record<string, number> = {
   zero: 0, shunya: 0, ek: 1, one: 1, do: 2, two: 2, teen: 3, tin: 3, three: 3,
@@ -412,5 +429,6 @@ export async function interpretTranscript(rawTranscript: string): Promise<Parsed
     description,
     confidence,
     missingFields,
+    spokenLanguage: detectSpokenLanguage(rawTranscript),
   };
 }
