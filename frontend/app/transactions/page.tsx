@@ -129,7 +129,7 @@ function TransactionRow({ transaction }: { transaction: Transaction }) {
   return (
     <li
       key={transaction.id}
-      className="flex min-w-0 flex-col gap-3 rounded-[12px] border border-forest/10 bg-white p-3.5 shadow-sm transition-colors hover:border-forest/20 sm:flex-row sm:items-center sm:gap-4"
+      className="flex min-w-0 flex-col gap-3 rounded-[12px] border border-forest/10 bg-white p-3 transition-colors hover:border-forest/20 sm:flex-row sm:items-center sm:gap-3"
     >
       <div className="flex min-w-0 flex-1 items-start gap-3">
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-beige-light text-forest" aria-hidden="true">
@@ -461,7 +461,7 @@ function TransactionHistoryPage() {
 
   return (
     <DashboardAccessBoundary>
-      <div className="min-w-0 space-y-6 sm:space-y-8">
+      <div className="min-w-0 space-y-5 sm:space-y-6">
         <PageHeader
           title={t('transaction.history')}
           description={t('transaction.reviewManage')}
@@ -475,8 +475,8 @@ function TransactionHistoryPage() {
           ) : undefined}
         />
 
-        <ScrollReveal className="min-w-0 rounded-[14px] border border-forest/10 bg-white shadow-card">
-          <div className="px-4 py-4 sm:px-5 sm:py-4 border-b border-forest/10">
+        <ScrollReveal className="min-w-0 rounded-[14px] border border-forest/10 bg-white">
+          <div className="border-b border-forest/10 px-3 py-3 sm:px-4">
             <FilterSection
               showFilters={showFilters}
               setShowFilters={setShowFilters}
@@ -490,7 +490,7 @@ function TransactionHistoryPage() {
               handleResetFilters={handleResetFilters}
             />
           </div>
-          <div className="px-4 py-4 sm:px-5 sm:py-5">
+          <div className="px-3 py-3 sm:px-4 sm:py-4">
             {state.status === 'loading' && !history && (
               <LoadingState />
             )}
@@ -511,7 +511,7 @@ function TransactionHistoryPage() {
                 </div>
 
                 {history.transactions.length > 0 ? (
-                  <ul className="space-y-3" role="list">
+                  <ul className="space-y-2" role="list">
                     {history.transactions.map(transaction => (
                       <TransactionRow key={transaction.id} transaction={transaction} />
                     ))}

@@ -798,7 +798,7 @@ export default function CustomersPage() {
         />
 
         {/* Customer Overview Section */}
-        <ScrollReveal className="min-w-0 rounded-[14px] border border-forest/10 bg-white shadow-card">
+        <ScrollReveal className="min-w-0 rounded-[14px] border border-forest/10 bg-white">
           <div className="flex flex-col gap-4 p-4 sm:p-5">
             {/* Section Header with Add button */}
             <div className="flex flex-wrap items-center justify-between gap-3">

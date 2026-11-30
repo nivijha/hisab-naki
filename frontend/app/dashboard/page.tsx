@@ -1515,25 +1515,25 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
             <PanelError panel={t('dashboard.summary')} retry={loadDashboard} focusTarget="financial-summary" retained={Boolean(summary)} />
           </div>
         )}
-        <ScrollReveal className="grid grid-cols-1 gap-3 min-[375px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+        <ScrollReveal className="grid grid-cols-1 gap-2 min-[375px]:grid-cols-2 sm:gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
           {statCards.map((card) => {
             const amount = formatInrAmount(summary?.[card.key]);
             const compactAmount = amount.length > 12;
             return (
-            <Card key={card.key} className="relative min-w-0 overflow-hidden p-4">
+            <Card key={card.key} className="relative min-w-0 overflow-hidden p-3">
               <CardHeader className="flex-row items-start justify-between space-y-0 p-0">
                 <h3 className={`min-h-10 max-w-[9rem] text-sm font-medium leading-5 ${card.key === 'totalOutstanding' ? 'text-forest' : 'text-muted'}`}>
                   {t(card.labelKey)}
                 </h3>
-                <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] ${card.color}`}>{card.icon}</div>
+                <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] ${card.color}`}>{card.icon}</div>
               </CardHeader>
-              <CardContent className="mt-3 p-0">
+              <CardContent className="mt-2 p-0">
                 {summaryState.status === 'loading' && !summary ? (
-                  <div aria-hidden="true" className="flex h-8 items-center">
+                  <div aria-hidden="true" className="flex h-7 items-center">
                     <span className="h-4 w-20 max-w-[80%] rounded-full bg-forest/10" />
                   </div>
                 ) : (
-                  <p className={`font-bold leading-8 text-forest [overflow-wrap:anywhere] ${compactAmount ? 'text-[clamp(0.8125rem,1.5vw,1rem)]' : 'text-[clamp(1.25rem,2vw,1.5rem)]'} ${card.key === 'totalOutstanding' ? 'border-l-2 border-purple pl-3' : ''}`}>
+                  <p className={`font-bold leading-7 text-forest [overflow-wrap:anywhere] ${compactAmount ? 'text-[clamp(0.8125rem,1.5vw,1rem)]' : 'text-[clamp(1.125rem,1.8vw,1.375rem)]'} ${card.key === 'totalOutstanding' ? 'border-l-2 border-purple pl-3' : ''}`}>
                     {amount}
                   </p>
                 )}
@@ -1543,7 +1543,7 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
           })}
         </ScrollReveal>
 
-        <ScrollReveal delay={0.05} className="rounded-[14px] border border-forest/10 bg-white p-4 shadow-card sm:p-5">
+        <ScrollReveal delay={0.05} className="mt-5 rounded-[14px] border border-forest/10 bg-white p-3 sm:p-4">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
             <div className="flex min-w-0 items-center gap-3">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] bg-purple/10">
@@ -1580,8 +1580,8 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
         )}
       </section>
 
-      <div className="grid min-w-0 grid-cols-1 items-start gap-5 lg:grid-cols-2">
-        <ScrollReveal delay={0.1} className="min-w-0 rounded-[14px] border border-forest/10 bg-white p-4 shadow-card sm:p-5">
+      <div className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-2">
+        <ScrollReveal delay={0.1} className="min-w-0 rounded-[14px] border border-forest/10 bg-white p-3 sm:p-4">
           <CardHeader className="flex-row items-center justify-between gap-3 px-0 pt-0">
             <CardTitle id="customers" tabIndex={-1} className="text-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest">{t('nav.customers')}</CardTitle>
             <Button ref={addCustomerTrigger} type="button" size="sm" className="shrink-0" disabled={mutationPending || mutationUncertain || financialOperationStatus !== 'idle'} onClick={openCreateCustomer}>
@@ -1753,7 +1753,7 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
           </CardContent>
         </ScrollReveal>
 
-        <ScrollReveal delay={0.2} className="min-w-0 rounded-[14px] border border-forest/10 bg-white p-4 shadow-card sm:p-5">
+        <ScrollReveal delay={0.2} className="min-w-0 rounded-[14px] border border-forest/10 bg-white p-3 sm:p-4">
           <CardHeader className="px-0 pt-0">
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-x-3 sm:gap-y-0">
               <div className="flex items-center gap-3 min-w-0">

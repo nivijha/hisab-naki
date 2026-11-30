@@ -153,7 +153,7 @@ export default function SignupVerificationPage() {
           <span className="text-xl font-bold tracking-tight">HisabNaki</span>
         </Link>
 
-        <section className="mt-8 rounded-xl border border-forest/10 bg-beige-light p-5 shadow-sm sm:p-8" aria-labelledby="verify-heading">
+        <section className="mt-8 rounded-xl border border-forest/10 bg-beige-light p-4 sm:p-6" aria-labelledby="verify-heading">
           <h1 id="verify-heading" className="text-2xl font-semibold tracking-tight">{t('verify.title')}</h1>
           <p className="mt-2 text-sm leading-6 text-muted">{t('verify.description')}</p>
 

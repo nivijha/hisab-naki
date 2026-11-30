@@ -99,7 +99,7 @@ export function DashboardSidebar({
         <div className={cn('flex h-[76px] shrink-0 items-center justify-between border-b border-beige/10 px-3', isCollapsed && 'justify-center px-2')}>
           <Link
             href="/dashboard"
-            className={cn('flex min-h-11 items-center rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple', isCollapsed ? 'justify-center' : 'gap-3 px-1')}
+            className={cn('flex min-h-11 items-center rounded-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beige', isCollapsed ? 'justify-center' : 'gap-3 px-1')}
             aria-label={t('nav.dashboard')}
             onClick={closeMobile}
           >
@@ -112,7 +112,7 @@ export function DashboardSidebar({
             <button
               type="button"
               onClick={closeMobile}
-              className="flex h-11 w-11 items-center justify-center rounded-control text-beige/80 hover:bg-white/10 hover:text-beige focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple"
+              className="flex h-11 w-11 items-center justify-center rounded-control text-beige/80 hover:bg-white/10 hover:text-beige focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beige"
               aria-label={t('nav.closeMenu')}
             >
               <X className="h-5 w-5" aria-hidden="true" />
@@ -122,8 +122,8 @@ export function DashboardSidebar({
               type="button"
               onClick={() => onCollapsedChange(!collapsed)}
               className={cn(
-                'flex h-11 w-11 items-center justify-center rounded-control text-beige/70 hover:bg-white/10 hover:text-beige focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple',
-                isCollapsed && 'absolute right-[-16px] top-7 z-10 h-8 w-8 rounded-full border border-beige/20 bg-forest-dark shadow-soft'
+                'flex h-11 w-11 items-center justify-center rounded-control text-beige/70 hover:bg-white/10 hover:text-beige focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beige',
+                isCollapsed && 'absolute right-[-16px] top-7 z-10 h-8 w-8 rounded-full border border-beige/20 bg-forest-dark'
               )}
               aria-label={collapsed ? t('nav.expandSidebar') : t('nav.collapseSidebar')}
               aria-expanded={!collapsed}
@@ -156,7 +156,7 @@ export function DashboardSidebar({
                     aria-current={active ? 'page' : undefined}
                     title={isCollapsed ? label : undefined}
                     className={cn(
-                      'group relative flex min-h-11 items-center rounded-control text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple',
+                      'group relative flex min-h-11 items-center rounded-control text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beige',
                       active ? 'bg-purple/20 text-beige' : 'text-beige/75 hover:bg-white/10 hover:text-beige',
                       isCollapsed ? 'justify-center px-0' : 'gap-3 px-2'
                     )}
@@ -183,7 +183,7 @@ export function DashboardSidebar({
                   onClick={switchBusiness}
                   title={isCollapsed ? t('nav.switchBusiness') : undefined}
                   className={cn(
-                    'group relative flex min-h-11 w-full items-center rounded-control text-sm font-medium text-beige/75 transition-colors hover:bg-white/10 hover:text-beige focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple',
+                    'group relative flex min-h-11 w-full items-center rounded-control text-sm font-medium text-beige/75 transition-colors hover:bg-white/10 hover:text-beige focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beige',
                     isCollapsed ? 'justify-center px-0' : 'gap-3 px-2'
                   )}
                 >
@@ -199,7 +199,7 @@ export function DashboardSidebar({
                 aria-current={pathname.startsWith('/profile') ? 'page' : undefined}
                 title={isCollapsed ? t('nav.profile') : undefined}
                 className={cn(
-                  'group relative flex min-h-11 items-center rounded-control text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple',
+                  'group relative flex min-h-11 items-center rounded-control text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beige',
                   pathname.startsWith('/profile') ? 'bg-purple/20 text-beige' : 'text-beige/75 hover:bg-white/10 hover:text-beige',
                   isCollapsed ? 'justify-center px-0' : 'gap-3 px-2'
                 )}
@@ -217,7 +217,7 @@ export function DashboardSidebar({
                 onClick={handleLogout}
                 title={isCollapsed ? t('nav.signOut') : undefined}
                 className={cn(
-                  'group relative flex min-h-11 w-full items-center rounded-control text-sm font-medium text-beige/75 transition-colors hover:bg-red-500/15 hover:text-red-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple',
+                  'group relative flex min-h-11 w-full items-center rounded-control text-sm font-medium text-beige/75 transition-colors hover:bg-red-500/15 hover:text-red-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beige',
                   isCollapsed ? 'justify-center px-0' : 'gap-3 px-2'
                 )}
               >
@@ -256,7 +256,7 @@ export function DashboardSidebar({
         <button
           type="button"
           onClick={() => onMobileOpenChange(true)}
-          className="flex h-11 w-11 items-center justify-center rounded-[8px] text-beige hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple"
+          className="flex h-11 w-11 items-center justify-center rounded-[8px] text-beige hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-beige"
           aria-label={t('nav.openMenu')}
           aria-expanded={mobileOpen}
           aria-controls="dashboard-mobile-drawer"
@@ -272,7 +272,7 @@ export function DashboardSidebar({
             ref={drawerRef}
             id="dashboard-mobile-drawer"
             aria-label={t('nav.dashboardNav')}
-            className="absolute inset-y-0 left-0 flex w-[min(20rem,calc(100vw-1.5rem))] flex-col border-r border-beige/10 bg-forest shadow-dialog"
+            className="absolute inset-y-0 left-0 flex w-[min(20rem,calc(100vw-1.5rem))] flex-col border-r border-beige/10 bg-forest"
           >
             {navContent(true)}
           </aside>

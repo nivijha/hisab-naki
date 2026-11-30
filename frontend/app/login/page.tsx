@@ -136,7 +136,7 @@ export default function LoginPage() {
           <span className="text-xl font-bold tracking-tight text-forest">HisabNaki</span>
         </Link>
 
-        <section className="mt-10 rounded-xl border border-forest/10 bg-white p-6 shadow-soft sm:p-8" aria-labelledby="login-heading">
+        <section className="mt-10 rounded-xl border border-forest/10 bg-white p-5 sm:p-6" aria-labelledby="login-heading">
           {status === 'authenticated' ? (
             <>
               <div className="text-center mb-6">
@@ -159,7 +159,7 @@ export default function LoginPage() {
 
               <Link
                 href={selectedBusiness ? '/dashboard' : '/business/select'}
-                className="block min-h-11 w-full rounded-md bg-purple px-4 py-2.5 text-center text-sm font-medium text-forest-dark shadow-sm hover:bg-purple-light focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest transition-colors"
+                className="block min-h-11 w-full rounded-md bg-purple px-4 py-2.5 text-center text-sm font-medium text-forest-dark hover:bg-purple-light focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest transition-colors"
               >
                 {selectedBusiness ? t('auth.openSelectedBusiness') : t('auth.chooseBusiness')}
               </Link>

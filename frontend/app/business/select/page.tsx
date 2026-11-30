@@ -202,7 +202,7 @@ export default function BusinessSelectionPage() {
           <span className="text-xl font-bold tracking-tight">HisabNaki</span>
         </Link>
 
-        <section className="mt-7 rounded-xl border border-forest/10 bg-beige-light p-5 shadow-sm sm:mt-8 sm:p-8" aria-labelledby="business-selection-heading">
+        <section className="mt-7 rounded-xl border border-forest/10 bg-beige-light p-4 sm:mt-8 sm:p-6" aria-labelledby="business-selection-heading">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div>
               <h1 id="business-selection-heading" className="text-2xl font-semibold tracking-tight">{t('business.selectionTitle')}</h1>

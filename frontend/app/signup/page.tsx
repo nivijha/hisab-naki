@@ -154,7 +154,7 @@ export default function SignupPage() {
           <span className="text-xl font-bold tracking-tight text-forest">HisabNaki</span>
         </Link>
 
-        <section className="mt-10 rounded-xl border border-forest/10 bg-white p-6 shadow-soft sm:p-8" aria-labelledby="signup-heading">
+        <section className="mt-10 rounded-xl border border-forest/10 bg-white p-5 sm:p-6" aria-labelledby="signup-heading">
           <div className="text-center mb-8">
             <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-forest/10">
               <User className="h-7 w-7 text-forest" aria-hidden="true" />
