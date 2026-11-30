@@ -17,7 +17,7 @@ function makeParsed(overrides: Partial<ParsedIntent> = {}): ParsedIntent {
   return {
     intent: 'ADD_CREDIT',
     customerName: 'Raju',
-    amount: 500,
+    amount: '500',
     description: 'Udhaar',
     confidence: 0.9,
     missingFields: [],

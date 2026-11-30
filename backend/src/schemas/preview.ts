@@ -15,3 +15,11 @@ export const resolvePreviewCustomerSchema = z.object({
 export const createPreviewCustomerSchema = z.object({
   name: z.string().trim().min(1).optional(),
 });
+
+export const resolvePreviewClarificationSchema = z.object({
+  transactionType: z.enum(['ADD_CREDIT', 'ADD_EXPENSE']).optional(),
+  paymentMethod: z.enum(['CASH', 'UPI', 'BANK_TRANSFER', 'OTHER']).optional(),
+}).refine(
+  (selection) => selection.transactionType !== undefined || selection.paymentMethod !== undefined,
+  'Select a transaction type or payment method.'
+);

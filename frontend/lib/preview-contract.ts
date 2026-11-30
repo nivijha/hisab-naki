@@ -1,6 +1,8 @@
 import { readInrAmount } from './inr';
 
 export type PreviewType = 'CREDIT' | 'PAYMENT' | 'SALE' | 'EXPENSE';
+export type PreviewPaymentMethod = 'CASH' | 'UPI' | 'BANK_TRANSFER' | 'OTHER';
+export type ClarificationTransactionType = 'ADD_CREDIT' | 'ADD_EXPENSE';
 
 export type PreviewCustomerCandidate = { id: string; name: string; phone: string | null };
 export type PreviewCustomerResolution = {
@@ -19,9 +21,12 @@ export type TransactionPreview = {
   intent: string;
   customerName?: string;
   customerId?: string;
-  amount?: number;
+  amount?: string;
   type?: PreviewType;
+  paymentMethod?: PreviewPaymentMethod;
   description?: string;
+  originalTranscript?: string;
+  clarificationOptions?: ClarificationTransactionType[];
   confidence: number;
   missingFields: string[];
   customerResolution?: PreviewCustomerResolution;
@@ -36,6 +41,7 @@ const intentType: Record<string, PreviewType> = {
 };
 const intents = new Set([
   'ADD_CREDIT', 'RECORD_PAYMENT', 'ADD_SALE', 'ADD_EXPENSE',
+  'CLARIFICATION_REQUIRED',
   'GET_BALANCE', 'GET_TOTAL_OUTSTANDING', 'GET_TODAY_TRANSACTIONS', 'GET_CUSTOMER_TRANSACTIONS',
 ]);
 
@@ -56,10 +62,21 @@ export function normalizeTransactionPreview(value: unknown, expectedBusinessId: 
 
   if (value.customerName !== undefined && value.customerName !== null && typeof value.customerName !== 'string') return null;
   if (value.customerId !== undefined && value.customerId !== null && typeof value.customerId !== 'string') return null;
+  const amount = typeof value.amount === 'string' ? value.amount : undefined;
   if (value.amount !== undefined && value.amount !== null
-    && (typeof value.amount !== 'number' || value.amount <= 0 || readInrAmount(value.amount) === null)) return null;
+    && (amount === undefined || readInrAmount(amount) === null || amount.startsWith('-'))) return null;
   if (value.type !== undefined && value.type !== null && (typeof value.type !== 'string' || !writeTypes.has(value.type as PreviewType))) return null;
+  if (value.paymentMethod !== undefined && value.paymentMethod !== null
+    && !['CASH', 'UPI', 'BANK_TRANSFER', 'OTHER'].includes(String(value.paymentMethod))) return null;
   if (value.description !== undefined && value.description !== null && typeof value.description !== 'string') return null;
+  if (value.originalTranscript !== undefined && value.originalTranscript !== null && typeof value.originalTranscript !== 'string') return null;
+  if (value.clarificationOptions !== undefined && value.clarificationOptions !== null
+    && (!Array.isArray(value.clarificationOptions)
+      || !value.clarificationOptions.every(option => option === 'ADD_CREDIT' || option === 'ADD_EXPENSE'))) return null;
+  if (value.intent === 'CLARIFICATION_REQUIRED'
+    && (!Array.isArray(value.clarificationOptions)
+      || !value.clarificationOptions.includes('ADD_CREDIT')
+      || !value.clarificationOptions.includes('ADD_EXPENSE'))) return null;
   const expectedType = intentType[value.intent];
   if ((expectedType && value.type !== undefined && value.type !== null && value.type !== expectedType)
     || (!expectedType && value.type !== undefined && value.type !== null)) return null;
@@ -86,8 +103,13 @@ export function normalizeTransactionPreview(value: unknown, expectedBusinessId: 
 
   const requiresCustomer = ['ADD_CREDIT', 'RECORD_PAYMENT'].includes(value.intent);
   const customerResolved = !requiresCustomer || customerResolution?.status === 'matched' || customerResolution?.status === 'created';
-  if (value.readyForConfirmation && (!expectedType || value.type !== expectedType || typeof value.amount !== 'number'
-    || !value.customerName || !customerResolved || (requiresCustomer && typeof value.customerId !== 'string') || value.missingFields.length > 0 || value.confidence <= 0)) return null;
+  const requiresPaymentMethod = ['RECORD_PAYMENT', 'ADD_EXPENSE'].includes(value.intent);
+  const amountIsPositive = amount !== undefined && /[1-9]/.test(amount);
+  if (value.readyForConfirmation && (!expectedType || value.type !== expectedType || !amountIsPositive
+    || (requiresCustomer && !value.customerName) || !customerResolved
+    || (requiresCustomer && typeof value.customerId !== 'string')
+    || (requiresPaymentMethod && !value.paymentMethod)
+    || value.missingFields.length > 0 || value.confidence <= 0)) return null;
 
   return {
     id: value.id,
@@ -95,9 +117,16 @@ export function normalizeTransactionPreview(value: unknown, expectedBusinessId: 
     intent: value.intent,
     ...(typeof value.customerName === 'string' ? { customerName: value.customerName } : {}),
     ...(typeof value.customerId === 'string' ? { customerId: value.customerId } : {}),
-    ...(typeof value.amount === 'number' ? { amount: value.amount } : {}),
+    ...(amount !== undefined ? { amount } : {}),
     ...(typeof value.type === 'string' && writeTypes.has(value.type as PreviewType) ? { type: value.type as PreviewType } : {}),
+    ...(typeof value.paymentMethod === 'string' && ['CASH', 'UPI', 'BANK_TRANSFER', 'OTHER'].includes(value.paymentMethod)
+      ? { paymentMethod: value.paymentMethod as PreviewPaymentMethod }
+      : {}),
     ...(typeof value.description === 'string' ? { description: value.description } : {}),
+    ...(typeof value.originalTranscript === 'string' ? { originalTranscript: value.originalTranscript } : {}),
+    ...(Array.isArray(value.clarificationOptions)
+      ? { clarificationOptions: value.clarificationOptions as ClarificationTransactionType[] }
+      : {}),
     confidence: value.confidence,
     missingFields: value.missingFields,
     ...(customerResolution ? { customerResolution } : {}),
@@ -110,6 +139,7 @@ export function normalizeTransactionPreview(value: unknown, expectedBusinessId: 
 export function isSupportedPreviewWrite(preview: TransactionPreview): boolean {
   const requiresCustomer = preview.intent === 'ADD_CREDIT' || preview.intent === 'RECORD_PAYMENT';
   const customerResolved = !requiresCustomer || preview.customerResolution?.status === 'matched' || preview.customerResolution?.status === 'created';
+  const requiresPaymentMethod = preview.intent === 'RECORD_PAYMENT' || preview.intent === 'ADD_EXPENSE';
   return ['ADD_CREDIT', 'RECORD_PAYMENT', 'ADD_SALE', 'ADD_EXPENSE'].includes(preview.intent)
     && preview.confidence > 0
     && preview.type !== undefined
@@ -117,6 +147,7 @@ export function isSupportedPreviewWrite(preview: TransactionPreview): boolean {
     && preview.state === 'pending'
     && preview.missingFields.length === 0
     && (!requiresCustomer || (Boolean(preview.customerName) && Boolean(preview.customerId) && customerResolved))
-    && typeof preview.amount === 'number' && Number.isFinite(preview.amount) && preview.amount > 0;
+    && (!requiresPaymentMethod || Boolean(preview.paymentMethod))
+    && typeof preview.amount === 'string' && /[1-9]/.test(preview.amount);
 }
 

@@ -12,7 +12,7 @@ import { useLanguage, type TranslationKey } from '@/lib/i18n/language';
 import { formatDisplayDate } from '@/lib/i18n/display';
 import { apiClient, ApiError } from '@/lib/api-client';
 import { formatInrAmount, readInrAmount } from '@/lib/inr';
-import { isSupportedPreviewWrite, normalizeTransactionPreview, type TransactionPreview } from '@/lib/preview-contract';
+import { isSupportedPreviewWrite, normalizeTransactionPreview, type PreviewPaymentMethod, type TransactionPreview } from '@/lib/preview-contract';
 import { VoiceWaveform } from '@/components/ui/voice-waveform';
 import { TransactionDetailStatus, TransactionRowStatus } from '@/components/dashboard/transaction-status';
 import {
@@ -439,7 +439,8 @@ export default function DashboardPage() {
   const [voiceTranscript, setVoiceTranscript] = useState('');
   const [voicePreview, setVoicePreview] = useState<TransactionPreview | null>(null);
   const [previewBusy, setPreviewBusy] = useState(false);
-  const [previewActionBusy, setPreviewActionBusy] = useState<'resolve' | 'create' | 'confirm' | null>(null);
+  const [previewActionBusy, setPreviewActionBusy] = useState<'resolve' | 'create' | 'clarify' | 'confirm' | null>(null);
+  const [voicePaymentMethod, setVoicePaymentMethod] = useState<PreviewPaymentMethod | ''>('');
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const recognitionSequenceRef = useRef(0);
   const recognitionStopRequestedRef = useRef(false);
@@ -687,20 +688,23 @@ export default function DashboardPage() {
   const clearVoicePreview = () => {
     setVoicePreview(null);
     setVoiceTranscript('');
+    setVoicePaymentMethod('');
     setVoicePhase('idle');
     setVoiceFeedback('dashboard.previewCleared');
   };
 
   const PREVIEW_ACTION_TIMEOUT_MS = 15_000;
 
-  const runPreviewAction = async (action: 'resolve' | 'create' | 'confirm', body?: Record<string, unknown>) => {
+  const runPreviewAction = async (action: 'resolve' | 'create' | 'clarify' | 'confirm', body?: Record<string, unknown>) => {
     if (!voicePreview || !selectedBusinessId) return;
     const previewId = voicePreview.id;
     const endpoint = action === 'resolve'
       ? `/api/preview/${encodeURIComponent(previewId)}/resolve-customer`
       : action === 'create'
         ? `/api/preview/${encodeURIComponent(previewId)}/create-customer`
-        : `/api/preview/${encodeURIComponent(previewId)}/confirm`;
+        : action === 'clarify'
+          ? `/api/preview/${encodeURIComponent(previewId)}/resolve-clarification`
+          : `/api/preview/${encodeURIComponent(previewId)}/confirm`;
     setPreviewActionBusy(action);
     try {
       const result = await apiClient.requestJson(endpoint, {
@@ -712,6 +716,7 @@ export default function DashboardPage() {
       const preview = normalizeTransactionPreview(result.data, selectedBusinessId);
       if (!preview) throw new ApiError('The server returned an invalid preview response.', 'invalid-response');
       applyPreviewResult(preview);
+      setVoicePaymentMethod(preview.paymentMethod ?? '');
       if (action === 'confirm' && preview.state === 'confirmed') {
         setVoiceFeedback('dashboard.confirmedRecorded');
         void loadDashboard(true);
@@ -728,6 +733,7 @@ export default function DashboardPage() {
 
   const applyPreviewResult = (preview: TransactionPreview) => {
     setVoicePreview(preview);
+    setVoicePaymentMethod(preview.paymentMethod ?? '');
     if (preview.state === 'confirmed') {
       setVoicePhase('preview');
       return;
@@ -738,6 +744,10 @@ export default function DashboardPage() {
       setVoiceFeedback(resolution?.status === 'created'
         ? 'dashboard.customerCreatedReview'
         : 'dashboard.customerCreationApproval');
+      return;
+    }
+    if (preview.intent === 'CLARIFICATION_REQUIRED') {
+      setVoiceFeedback('dashboard.clarificationNeeded');
       return;
     }
     if (resolution?.status === 'ambiguous') {
@@ -762,6 +772,7 @@ export default function DashboardPage() {
     releaseRecognition(true);
     setVoicePreview(null);
     setVoiceTranscript('');
+    setVoicePaymentMethod('');
     setPreviewBusy(false);
     setVoicePhase('idle');
     setVoiceFeedback('dashboard.tapToSpeakHint');
@@ -1305,14 +1316,14 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                 )}
                 {voicePreview.customerName && (
                   <>
-                    <dt className="font-medium text-forest">{t('dashboard.customer')}</dt>
+                    <dt className="font-medium text-forest">{t(voicePreview.type === 'EXPENSE' ? 'dashboard.payee' : 'dashboard.customer')}</dt>
                     <dd className="break-words text-forest">
                       {voicePreview.customerName}
                       {voicePreview.customerId && <span className="text-xs text-muted ml-2">{t('common.id')}: {voicePreview.customerId.slice(0, 8)}…</span>}
                     </dd>
                   </>
                 )}
-                {typeof voicePreview.amount === 'number' && (
+                {typeof voicePreview.amount === 'string' && (
                   <>
                     <dt className="font-medium text-forest">{t('dashboard.amount')}</dt>
                     <dd className="text-[clamp(1rem,4vw,1.25rem)] font-bold text-forest [overflow-wrap:anywhere]">
@@ -1320,10 +1331,30 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                     </dd>
                   </>
                 )}
+                {voicePreview.paymentMethod && (
+                  <>
+                    <dt className="font-medium text-forest">{t('dashboard.paymentMethod')}</dt>
+                    <dd className="text-forest">
+                      {t(voicePreview.paymentMethod === 'CASH'
+                        ? 'dashboard.methodCash'
+                        : voicePreview.paymentMethod === 'UPI'
+                          ? 'dashboard.methodUpi'
+                          : voicePreview.paymentMethod === 'BANK_TRANSFER'
+                            ? 'dashboard.methodBankTransfer'
+                            : 'dashboard.methodOther')}
+                    </dd>
+                  </>
+                )}
                 {voicePreview.description && (
                   <>
                     <dt className="font-medium text-forest">{t('dashboard.description')}</dt>
                     <dd className="break-words text-forest">{voicePreview.description}</dd>
+                  </>
+                )}
+                {voicePreview.originalTranscript && (
+                  <>
+                    <dt className="font-medium text-forest">{t('dashboard.originalTranscript')}</dt>
+                    <dd className="break-words text-forest">{voicePreview.originalTranscript}</dd>
                   </>
                 )}
                 {previewDirectionKey && <p className="text-xs text-muted sm:col-span-2">{t(previewDirectionKey)}</p>}
@@ -1410,7 +1441,90 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
               </div>
             )}
 
-            {voicePreview.missingFields.length > 0 && (
+            {voicePreview.intent === 'CLARIFICATION_REQUIRED' && (
+              <div role="alert" className="rounded-lg border border-forest/15 bg-beige-light p-4 text-sm text-forest">
+                <p className="font-medium">{t('dashboard.clarificationPrompt')}</p>
+                <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                  {(voicePreview.clarificationOptions ?? []).map(option => (
+                    <Button
+                      key={option}
+                      type="button"
+                      variant="outline"
+                      disabled={previewActionBusy !== null}
+                      onClick={() => void runPreviewAction('clarify', { transactionType: option })}
+                      className="h-auto min-h-11 whitespace-normal py-2 text-left"
+                    >
+                      <span>
+                        <span className="block font-semibold">
+                          {t(option === 'ADD_CREDIT' ? 'dashboard.chooseCreditGiven' : 'dashboard.chooseBusinessExpense')}
+                        </span>
+                        <span className="mt-1 block text-xs font-normal">
+                          {option === 'ADD_CREDIT'
+                            ? t('dashboard.creditClarification', {
+                                name: voicePreview.customerName ?? t('dashboard.thisCustomer'),
+                                amount: formatInrAmount(voicePreview.amount),
+                              })
+                            : t('dashboard.expenseClarification', {
+                                name: voicePreview.customerName ?? t('dashboard.thisCustomer'),
+                                amount: formatInrAmount(voicePreview.amount),
+                              })}
+                        </span>
+                      </span>
+                    </Button>
+                  ))}
+                </div>
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs text-muted">{t('dashboard.manualClarification')}</p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={previewActionBusy !== null}
+                    onClick={() => {
+                      clearVoicePreview();
+                      startManualEntry();
+                    }}
+                  >
+                    {t('dashboard.enterManually')}
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {['RECORD_PAYMENT', 'ADD_EXPENSE'].includes(voicePreview.intent)
+              && voicePreview.missingFields.includes('paymentMethod') && (
+                <div className="space-y-3 rounded-lg border border-forest/15 bg-beige-light p-4">
+                  <p className="text-sm font-medium text-forest">{t('dashboard.paymentMethodRequired')}</p>
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <label htmlFor="voice-payment-method" className="text-sm font-medium text-forest">
+                        {t('dashboard.paymentMethod')}
+                      </label>
+                      <select
+                        id="voice-payment-method"
+                        value={voicePaymentMethod}
+                        onChange={event => setVoicePaymentMethod(event.target.value as PreviewPaymentMethod | '')}
+                        disabled={previewActionBusy !== null}
+                        className="min-h-11 w-full rounded-sm border border-forest/60 bg-white px-3 text-sm text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+                      >
+                        <option value="">{t('dashboard.choosePaymentMethod')}</option>
+                        <option value="CASH">{t('dashboard.methodCash')}</option>
+                        <option value="UPI">{t('dashboard.methodUpi')}</option>
+                        <option value="BANK_TRANSFER">{t('dashboard.methodBankTransfer')}</option>
+                        <option value="OTHER">{t('dashboard.methodOther')}</option>
+                      </select>
+                    </div>
+                    <Button
+                      type="button"
+                      disabled={previewActionBusy !== null || !voicePaymentMethod}
+                      onClick={() => void runPreviewAction('clarify', { paymentMethod: voicePaymentMethod })}
+                    >
+                      {previewActionBusy === 'clarify' ? t('dashboard.savingPaymentMethod') : t('dashboard.savePaymentMethod')}
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+            {voicePreview.missingFields.some(field => field !== 'transactionType' && field !== 'paymentMethod') && (
               <div role="alert" className="rounded-lg border border-forest/15 bg-beige-light p-4 text-sm text-forest">
                 <p className="font-medium flex items-center gap-2">
                   <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-red-100 text-red-700" aria-hidden="true">!</span>

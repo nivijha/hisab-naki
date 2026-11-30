@@ -5,12 +5,15 @@ export type ParsedIntent = {
     | 'ADD_SALE'
     | 'ADD_EXPENSE'
     | 'ADD_CUSTOMER'
+    | 'CLARIFICATION_REQUIRED'
     | 'GET_BALANCE'
     | 'GET_TOTAL_OUTSTANDING'
     | 'GET_TODAY_TRANSACTIONS'
     | 'GET_CUSTOMER_TRANSACTIONS';
   customerName?: string;
-  amount?: number;
+  amount?: string;
+  originalTranscript?: string;
+  paymentMethod?: 'CASH' | 'UPI' | 'BANK_TRANSFER' | 'OTHER';
   description?: string;
   confidence: number;
   missingFields: string[];
@@ -50,13 +53,8 @@ const FILLER_PATTERNS: RegExp[] = [
 ];
 
 const CREDIT_CUES = ['udhaar', 'udhar', 'credit', 'loan', 'borrow', 'khata', 'khaata', 'owes', 'owe', 'due from', 'उधार', 'क्रेडिट', 'खाता', 'खाते'];
-const PAYMENT_CUES = [
-  'payment', 'paid', 'pay', 'received', 'receive', 'collect', 'collected', 'jama', 'jamaa', 'vasool', 'wasool',
-  'de diye', 'de diya', 'de di', 'de do', 'diye', 'diya', 'dediye', 'dediya', 'paid kiya',
-  'भुगतान', 'जमा', 'वसूल', 'दे दिए', 'दे दिया', 'दिए', 'दिया', 'दे दी', 'दे दो', 'मिला', 'मिले',
-];
-const SALE_CUES = ['sale', 'sold', 'sell', 'bech', 'bik', 'bill', 'invoice', 'बिक्री', 'बेचा', 'बेची', 'बिका', 'बिल'];
-const EXPENSE_CUES = ['kharcha', 'expense', 'spent', 'spend', 'cost', 'purchase', 'buy', 'bought', 'खर्चा', 'खर्च', 'खरीदा', 'खरीदी'];
+const SALE_CUES = ['sale', 'sold', 'sell', 'bech', 'bik', 'invoice', 'बिक्री', 'बेचा', 'बेची', 'बिका'];
+const EXPENSE_CUES = ['expense', 'spent', 'spend', 'खर्चा', 'खर्च'];
 const CUSTOMER_CUES = ['customer', 'grahak', 'ग्राहक', 'कस्टमर'];
 const ADD_CUSTOMER_CUES = [
   'new customer', 'add customer', 'create customer', 'customer add', 'customer create',
@@ -65,7 +63,7 @@ const ADD_CUSTOMER_CUES = [
   'नया ग्राहक', 'नए ग्राहक', 'ग्राहक जोड़ो', 'ग्राहक जोड़', 'ग्राहक बनाओ', 'ग्राहक बनाना', 'ग्राहक बनाएं', 'ग्राहक बनाइए',
   'कस्टमर जोड़ो', 'कस्टमर बनाओ', 'नया कस्टमर',
 ];
-const BALANCE_CUES = ['balance', 'baki', 'baaki', 'outstanding', 'due', 'kitna', 'kitne', 'hisaab', 'hisab', 'account', 'बकाया', 'बाकी', 'हिसाब', 'कितना', 'कितने', 'बैलेंस'];
+const BALANCE_CUES = ['balance', 'baki', 'baaki', 'outstanding', 'due', 'owe', 'owes', 'kitna', 'kitne', 'hisaab', 'hisab', 'account', 'बकाया', 'बाकी', 'हिसाब', 'कितना', 'कितने', 'बैलेंस'];
 const TOTAL_OUTSTANDING_CUES = ['total outstanding', 'total baki', 'total baaki', 'sab baki', 'sab ka baki', 'sab ka outstanding', 'kul baki', 'kul udhaar', 'कुल बकाया', 'कुल बाकी', 'सबका बकाया', 'सब का बकाया', 'सब बकाया'];
 const TODAY_CUES = ['today', 'aaj', 'aaj ke', 'aaj ki', 'आज', 'आज के', 'आज की'];
 const TRANSACTION_LIST_CUES = ['transactions', 'transaction', 'history', 'entries', 'ledger', 'list', 'लेनदेन', 'ट्रांजैक्शन', 'हिस्ट्री', 'सूची'];
@@ -100,7 +98,7 @@ function includesAny(text: string, cues: string[]): boolean {
   });
 }
 
-function parseNumericAmount(text: string): number | null {
+function parseNumericAmountText(text: string): string | null {
   const patterns = [
     /(?:\b(?:rs)\s*)([0-9]+(?:,[0-9]{2,3})*(?:\.[0-9]+)?)/i,
     /([0-9]+(?:,[0-9]{2,3})*(?:\.[0-9]+)?)\s*(?:rs\b|₹)/i,
@@ -109,8 +107,8 @@ function parseNumericAmount(text: string): number | null {
   for (const pattern of patterns) {
     const match = text.match(pattern);
     if (match?.[1]) {
-      const value = Number(match[1].replace(/,/g, ''));
-      if (Number.isFinite(value) && value > 0) return value;
+      const value = match[1].replace(/,/g, '');
+      if (/^\d+(?:\.\d+)?$/.test(value)) return value.replace(/^0+(?=\d)/, '');
     }
   }
   return null;
@@ -125,37 +123,38 @@ function tokenToNumber(token: string): number | null {
   return null;
 }
 
-function parseSpokenAmount(text: string): number | null {
+function parseSpokenAmountText(text: string): string | null {
   const tokens = normalizeTranscript(text).toLowerCase().split(/\s+/).filter(Boolean);
-  let total = 0;
-  let current = 0;
+  let total = 0n;
+  let current = 0n;
   let sawNumber = false;
   for (const token of tokens) {
     const value = tokenToNumber(token);
     if (value === null) {
-      if (sawNumber) { total += current; current = 0; sawNumber = false; }
+      if (sawNumber) { total += current; current = 0n; sawNumber = false; }
       continue;
     }
     sawNumber = true;
     if (MULTIPLIERS.has(value)) {
-      current = (current === 0 ? 1 : current) * value;
+      current = (current === 0n ? 1n : current) * BigInt(value);
       total += current;
-      current = 0;
+      current = 0n;
       continue;
     }
-    current += value;
+    current += BigInt(value);
   }
   if (sawNumber) total += current;
-  return total > 0 ? total : null;
+  return sawNumber ? total.toString() : null;
 }
 
-export function parseSpokenNumber(value: string): number | null {
-  return parseSpokenAmount(value);
+export function parseSpokenNumber(value: string): string | null {
+  const numericText = parseNumericAmountText(normalizeTranscript(value));
+  return numericText ?? parseSpokenAmountText(value);
 }
 
-function extractAmount(text: string): number | null {
+function extractAmount(text: string): string | null {
   const normalized = normalizeTranscript(text);
-  const numeric = parseNumericAmount(normalized);
+  const numeric = parseNumericAmountText(normalized);
   if (numeric !== null) return numeric;
   const amountWindowPatterns = [
     /(?:rs\s*)([a-z\u0900-\u097F\s-]+?)(?=\s+(?:ka|ki|ke|ko|se|ne|diye|diya|de|liye|liya|udhaar|udhar|payment|baki|baaki|due|record|add)\b|$)/i,
@@ -165,11 +164,11 @@ function extractAmount(text: string): number | null {
     const match = normalized.match(pattern);
     const candidate = match?.[1]?.trim();
     if (candidate) {
-      const parsed = parseSpokenAmount(candidate);
-      if (parsed !== null) return parsed;
+      const exact = parseSpokenAmountText(candidate);
+      if (exact !== null) return exact;
     }
   }
-  return parseSpokenAmount(normalized);
+  return parseSpokenAmountText(normalized);
 }
 
 function stripAmountAndCurrency(text: string): string {
@@ -205,6 +204,9 @@ function looksLikeCommandPhrase(name: string): boolean {
 function extractNameFromPatterns(original: string): string | undefined {
   const text = normalizeDevanagariDigits(original).replace(/\s+/g, ' ').trim();
   const patterns: RegExp[] = [
+    /\bhow\s+much\s+(?:does|did|has)\s+([A-Za-z][A-Za-z'.-]*(?:\s+[A-Za-z][A-Za-z'.-]*){0,3})(?:['’]s)?\s+(?:owe|owes|owed|pay|paid)\b/iu,
+    /\b(?:show|view)\s+([A-Za-z][A-Za-z'.-]*(?:\s+[A-Za-z][A-Za-z'.-]*){0,3})(?:['’]s)?\s+(?:ledger|history)\b/iu,
+    /\b(?:gave|give|sent|lent)\s+([A-Za-z][A-Za-z'.-]*(?:\s+[A-Za-z][A-Za-z'.-]*){0,3}?)(?=\s+(?:rs\b|₹|[0-9]))/iu,
     /(?:^|\s)([A-Za-z\u0900-\u097F][A-Za-z\u0900-\u097F\s'.-]{1,60}?)(?:\s+(?:ko|se|ka|ke|ki|ne|par|को|से|का|के|की|ने|पर))(?=\s|$)/u,
     /(?:^|\s)(?:for|to|from)\s+([A-Za-z\u0900-\u097F][A-Za-z\u0900-\u097F\s'.-]{1,60}?)(?=\s|$)/iu,
     /(?:^|\s)([A-Za-z\u0900-\u097F][A-Za-z\u0900-\u097F\s'.-]{1,60}?)(?:\s+(?:owes|paid|balance|ka|ke|ki|का|के|की))(?=\s|$)/iu,
@@ -243,11 +245,13 @@ function extractCustomerNameForAddCustomer(text: string): string | undefined {
 
 function extractCustomerName(text: string, intent: ParsedIntent['intent']): string | undefined {
   if (intent === 'GET_TOTAL_OUTSTANDING' || intent === 'GET_TODAY_TRANSACTIONS') return undefined;
-  if (intent === 'ADD_CUSTOMER') return extractCustomerNameForAddCustomer(text) ?? extractNameFromPatterns(text);
-  const patterned = extractNameFromPatterns(text);
+  if (intent === 'ADD_EXPENSE') return undefined;
+  const extractionText = normalizeTranscript(text);
+  if (intent === 'ADD_CUSTOMER') return extractCustomerNameForAddCustomer(extractionText) ?? extractNameFromPatterns(extractionText);
+  const patterned = extractNameFromPatterns(extractionText);
   if (patterned) return patterned;
 
-  const withoutAmounts = stripAmountAndCurrency(text);
+  const withoutAmounts = stripAmountAndCurrency(extractionText);
   const scrubbed = withoutAmounts
     .replace(/\b(?:udhaar|udhar|credit|payment|paid|sale|kharcha|expense|balance|baki|baaki|outstanding|due|total|today|aaj|kal|transaction|transactions|history|ledger|customer|add|record|get|show|dikhao|dikha|batao|bataye|kitna|kitne|ka|ki|ke|ko|se|ne|par|liye|liya|lena|dena|de|do|diya|diye|tha|thi|the|hai|hain|ho|hoga|hogaya|gaya|gaye|huye|hui|amount|for|to|from|and|me|mein|main|kya|new|create|named|jodo|banao|bana)\b/gi, ' ')
     .replace(/(?:उधार|क्रेडिट|भुगतान|जमा|बिक्री|खर्चा|खर्च|बकाया|बाकी|हिसाब|कुल|आज|लेनदेन|ट्रांजैक्शन|ग्राहक|कस्टमर|दिखाओ|बताओ|कितना|कितने|का|की|के|को|से|ने|पर|लिया|लिए|देना|दिए|दिया|दे|दो|है|हैं|था|थी|थे|हो|गया|गए|हुए|हुई|में|मैं|सामान|माल|नया|नए|जोड़ो|जोड़|बनाओ|बनाना|बनाएं|बनाइए|बना)\s*/g, ' ')
@@ -260,7 +264,7 @@ function extractCustomerName(text: string, intent: ParsedIntent['intent']): stri
   return name;
 }
 
-function inferIntent(text: string, amount: number | null): { intent: ParsedIntent['intent']; isFallback: boolean; ambiguous: boolean } {
+function inferIntent(text: string, amount: string | null): { intent: ParsedIntent['intent']; isFallback: boolean; ambiguous: boolean } {
   const normalized = normalizeTranscript(text);
   const lower = normalized.toLowerCase();
 
@@ -268,65 +272,77 @@ function inferIntent(text: string, amount: number | null): { intent: ParsedInten
   const isToday = includesAny(lower, TODAY_CUES);
   const isTxnList = includesAny(lower, TRANSACTION_LIST_CUES);
   const isBalanceCue = includesAny(lower, BALANCE_CUES);
-  const hasPaymentCue = includesAny(lower, PAYMENT_CUES) || /\b(de\s*diya|de\s*diye|diya|diye|dediye|dediya)\b/i.test(lower) || /दे\s*दिया|दे\s*दिए|दिए|दिया/.test(text);
+  const isQuestion = /\b(kitna|kitne|kitni|kya|kaun|kab|how much|how many|what|show|view|batao|bataye)\b/i.test(lower)
+    || /[?]|(?:कितना|कितने|कितनी|क्या|कौन|कब|बताओ|बताइए|दिखाओ)/.test(text);
+  const hasReadQuery = isQuestion && (
+    isBalanceCue || isTxnList || /\b(?:how much|how many|owe|owes|owed|ledger|history)\b/i.test(lower)
+  );
   const hasCreditCue = includesAny(lower, CREDIT_CUES) || /उधार/.test(text);
   const hasSaleCue = includesAny(lower, SALE_CUES);
   const hasExpenseCue = includesAny(lower, EXPENSE_CUES);
   const hasCustomerCue = includesAny(lower, CUSTOMER_CUES);
   const hasAddCustomerCue = includesAny(lower, ADD_CUSTOMER_CUES) || (/\b(add|create|new)\b/i.test(lower) && hasCustomerCue) || (/(?:जोड़|बना|नया|नए)/.test(text) && hasCustomerCue);
-  const isQuestion = /\b(kitna|kitne|kitni|kya|kaun|kab|how much|how many|what|show|batao|bataye)\b/i.test(lower) || /[?]|(?:कितना|कितने|कितनी|क्या|कौन|कब|बताओ|बताइए|दिखाओ)/.test(text);
-
-  const creditAction = /\b(udhaar\s+(?:diya|diye|do|dena|de)|udhar\s+(?:diya|diye|do|dena|de)|credit\s+do|khata\s+kholo|khaata\s+kholo|lene\s+hain|lene\s+hai)\b/i.test(lower) || /उधार\s*(?:दिया|दिए|दो|देना|दे|लिखो|चढ़ा|खोलो)/.test(text);
-  const paymentAction = /\b(de\s*diya|de\s*diye|de\s*di|de\s*do|dediye|dediya|paid\s*kiya|payment\s*kiya|jama\s*kiya|vasool\s*kiya|mil\s*gaye|mila)\b/i.test(lower) || /(?:दे\s*दिया|दे\s*दिए|दे\s*दी|दे\s*दो|जमा\s*किया|वसूल\s*किया|मिला|मिले)/.test(text);
-  const genericGive = /\b(?:diya|diye)\b/i.test(lower) || /(?:दिया|दिए)/.test(text);
-  const isPayment = hasPaymentCue || paymentAction || (genericGive && !creditAction);
-  const isCredit = hasCreditCue || creditAction;
-  const isSale = hasSaleCue;
-  const isExpense = hasExpenseCue;
   const isAddCustomer = hasAddCustomerCue && !isQuestion && amount === null;
-  const hasWriteCue = isPayment || isCredit || isSale || isExpense || isAddCustomer;
 
   if (isAddCustomer) return { intent: 'ADD_CUSTOMER', isFallback: false, ambiguous: false };
   if (isTotalOutstanding) return { intent: 'GET_TOTAL_OUTSTANDING', isFallback: false, ambiguous: false };
   if (isToday && isTxnList) return { intent: 'GET_TODAY_TRANSACTIONS', isFallback: false, ambiguous: false };
-  if (isTxnList && !hasWriteCue) return { intent: 'GET_CUSTOMER_TRANSACTIONS', isFallback: false, ambiguous: false };
-  if (isBalanceCue && (!hasWriteCue || isQuestion)) return { intent: 'GET_BALANCE', isFallback: false, ambiguous: false };
-
-  const writeScores: Record<string, number> = { RECORD_PAYMENT: 0, ADD_CREDIT: 0, ADD_SALE: 0, ADD_EXPENSE: 0 };
-  if (isPayment) writeScores.RECORD_PAYMENT += 2;
-  if (isCredit) writeScores.ADD_CREDIT += 2;
-  if (isSale) writeScores.ADD_SALE += 2;
-  if (isExpense) writeScores.ADD_EXPENSE += 2;
-
-  if (paymentAction) writeScores.RECORD_PAYMENT += 2;
-  if (creditAction) writeScores.ADD_CREDIT += 2;
-  if (hasCreditCue && !paymentAction) writeScores.ADD_CREDIT += 1;
-  if (hasPaymentCue && !creditAction) writeScores.RECORD_PAYMENT += 1;
-
-  if (/\b(di(?:ye|ya)|de\s*di(?:ye|ya))\b/i.test(lower) || /(?:दिए|दिया|दे\s*दिए|दे\s*दिया)/.test(text)) {
-    if (creditAction && !paymentAction) writeScores.ADD_CREDIT += 1;
-    else writeScores.RECORD_PAYMENT += 2;
+  if (isTxnList && amount === null) return { intent: 'GET_CUSTOMER_TRANSACTIONS', isFallback: false, ambiguous: false };
+  if (hasReadQuery) {
+    return {
+      intent: isTxnList ? 'GET_CUSTOMER_TRANSACTIONS' : 'GET_BALANCE',
+      isFallback: false,
+      ambiguous: false,
+    };
   }
 
-  const ranked = Object.entries(writeScores).filter(([, s]) => s > 0).sort((a, b) => b[1] - a[1]);
-  if (ranked.length > 0) {
-    const [topIntent, topScore] = ranked[0];
-    const secondScore = ranked[1]?.[1] ?? 0;
-    const ambiguous = ranked.length > 1 && topScore === secondScore;
-    if (!ambiguous) return { intent: topIntent as ParsedIntent['intent'], isFallback: false, ambiguous: false };
+  const customerTarget = /\b(?:ko|to|for|ke\s+liye)\b|(?:को|के\s+लिए)/i.test(normalized);
+  const hasTransactionVerb = /\b(?:diya|diye|diyaa|dii|de|dena|dene|liya|liye|liyaa|mila|mile|wapas|lautaya|jama|kharch|kharcha|kiya|kiye|paid|pay|payment|received|receive|collected|collect|spent|spend|gave|give|sent|lent|sold|sell|bought|purchase)\b/i.test(lower)
+    || /(?:दिया|दिए|लीया|लिया|लिए|मिला|मिले|वापस|लौटाया|जमा|खर्च|किया|किए|भुगतान)/.test(text);
+  const negated = /\b(?:nahi|nahin|mat|not|never|did\s+not|does\s+not)\b/i.test(lower)
+    || /(?:नहीं|मत)/.test(text);
+  const explicitCredit = hasCreditCue
+    || /\b(?:on\s+credit|credit\s+(?:par|pe)|credit\s+do)\b/i.test(lower)
+    || /(?:उधार\s*(?:दिया|दिए|दो|देना|दे|लिखो|चढ़ा|खोलो)|के\s+नाम.*उधार)/.test(text);
+  const explicitPayment =
+    /\b(?:received|receive|collected|collect)\b/i.test(lower)
+    || /\b[A-Za-z][A-Za-z'.-]*(?:\s+[A-Za-z][A-Za-z'.-]*){0,3}\s+paid\b/i.test(lower)
+    || /\b[A-Za-z][A-Za-z'.-]*(?:\s+[A-Za-z][A-Za-z'.-]*){0,3}\s+ne\b.*\b(?:diya|diye|de\s*diya|de\s*diye|jama|wapas|lautaya|paid|pay|kiya|kiye)\b/i.test(lower)
+    || /[\u0900-\u097F][\u0900-\u097F\s'.-]{1,60}\s+ने\b.*(?:दिया|दिए|जमा|वापस|लौटाया|भुगतान|किया|किए)/.test(text)
+    || /\b[A-Za-z][A-Za-z'.-]*(?:\s+[A-Za-z][A-Za-z'.-]*){0,3}\s+se\b.*\b(?:mila|mile)\b/i.test(lower)
+    || /[\u0900-\u097F][\u0900-\u097F\s'.-]{1,60}\s+से\b.*(?:मिला|मिले)/.test(text);
+  const explicitCollection = /\b(?:lene\s+hain|lene\s+hai|collect\s+from|collect\s+due)\b/i.test(lower);
+  const explicitSale = hasSaleCue;
+  const businessExpenseContext = /\b(?:shop|store|rent|electricity|bill|transport|kiraya|bijli)\b/i.test(lower)
+    || /(?:दुकान|किराया|बिजली|बिल|यात्रा|ट्रांसपोर्ट)/.test(text);
+  const explicitExpense = (hasExpenseCue && !customerTarget)
+    || (businessExpenseContext && hasTransactionVerb && !customerTarget);
+  const hasGenericPaymentVerb = /\b(?:diya|diye|diyaa|de\s*diya|de\s*diye|gave|give|liya|liye|liyaa|took|got|kharch|kharcha|kiya|kiye)\b/i.test(lower)
+    || /(?:दिया|दिए|लिया|लिए|खर्च|किया|किए)/.test(text);
+  const hasTransactionFrame = hasTransactionVerb
+    || (amount !== null && customerTarget)
+    || (customerTarget && /\b(?:paise|samaan|maal|goods|money|atta)\b/i.test(lower))
+    || /(?:पैसे|सामान|माल|आटा)/.test(text);
 
-    if (isBalanceCue && hasCreditCue) return { intent: 'GET_BALANCE', isFallback: false, ambiguous: false };
-    return { intent: topIntent as ParsedIntent['intent'], isFallback: false, ambiguous: true };
+  const candidateIntents = [explicitCredit, explicitPayment, explicitSale, explicitExpense].filter(Boolean).length;
+  if ((negated && hasTransactionFrame) || candidateIntents > 1) {
+    return { intent: 'CLARIFICATION_REQUIRED', isFallback: false, ambiguous: true };
   }
+  if (explicitCredit) return { intent: 'ADD_CREDIT', isFallback: false, ambiguous: false };
+  if (explicitPayment || explicitCollection) return { intent: explicitCollection ? 'ADD_CREDIT' : 'RECORD_PAYMENT', isFallback: false, ambiguous: false };
+  if (explicitSale) return { intent: 'ADD_SALE', isFallback: false, ambiguous: false };
+  if (explicitExpense) return { intent: 'ADD_EXPENSE', isFallback: false, ambiguous: false };
 
-  if (amount !== null) return { intent: 'GET_BALANCE', isFallback: true, ambiguous: true };
+  if (hasTransactionFrame || hasGenericPaymentVerb) {
+    return { intent: 'CLARIFICATION_REQUIRED', isFallback: false, ambiguous: true };
+  }
   return { intent: 'GET_BALANCE', isFallback: true, ambiguous: true };
 }
 
 function inferDescription(text: string, _intent: ParsedIntent['intent'], customerName?: string): string {
   let cleaned = stripAmountAndCurrency(text)
-    .replace(/\b(?:ko|se|ka|ke|ki|ne|par|for|to|from|me|mein|main|udhaar|udhar|credit|payment|paid|sale|kharcha|expense|balance|baki|baaki|outstanding|total|today|aaj|kal|transaction|transactions|history|ledger|add|record|get|show|dikhao|dikha|batao|bataye|kitna|kitne|diya|diye|de|do|lena|dene|dena|hai|hain|tha|thi|the|owes|owe|amount|samaan|maal|goods|item|items)\b/gi, ' ')
-    .replace(/(?:उधार|भुगतान|जमा|बिक्री|खर्चा|बकाया|बाकी|हिसाब|कुल|आज|कल|लेनदेन|दिखाओ|बताओ|कितना|कितने|को|से|का|के|की|ने|पर|दिया|दिए|दे|दो|लेना|देना|है|हैं|था|थी|में|मैं|सामान|माल)\s*/g, ' ')
+    .replace(/\b(?:ko|se|ka|ke|ki|ne|par|for|to|from|on|me|mein|main|udhaar|udhar|credit|payment|paid|pay|received|receive|collected|collect|sale|kharch|kharcha|expense|balance|baki|baaki|outstanding|total|today|aaj|kal|transaction|transactions|history|ledger|add|record|get|show|view|dikhao|dikha|batao|bataye|kitna|kitne|diya|diye|diyaa|de|do|liya|liye|liyaa|mila|mile|wapas|lautaya|jama|kiya|kiye|lena|dene|dena|hai|hain|tha|thi|the|owes|owe|amount|samaan|maal|goods|item|items|spent|spend|gave|give|rent|bill)\b/gi, ' ')
+    .replace(/(?:उधार|भुगतान|जमा|बिक्री|खर्चा|खर्च|बकाया|बाकी|हिसाब|कुल|आज|कल|लेनदेन|दिखाओ|बताओ|कितना|कितने|को|से|का|के|की|ने|पर|दिया|दिए|दे|दो|लिया|लिए|मिला|मिले|वापस|लौटाया|किया|किए|लेना|देना|है|हैं|था|थी|में|मैं|सामान|माल|आटा|बिल|किराया|बिजली)\s*/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
   cleaned = cleaned.replace(/[^A-Za-z\u0900-\u097F\s-]/g, ' ').replace(/[.]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -356,28 +372,39 @@ function inferDescription(text: string, _intent: ParsedIntent['intent'], custome
 export async function interpretTranscript(rawTranscript: string): Promise<ParsedIntent> {
   const text = normalizeTranscript(rawTranscript);
   if (!text) {
-    return { intent: 'GET_BALANCE', confidence: 0, missingFields: ['transcript', 'customerName'] };
+    return { intent: 'GET_BALANCE', originalTranscript: rawTranscript, confidence: 0, missingFields: ['transcript', 'customerName'] };
   }
 
   const amount = extractAmount(text);
   const { intent, isFallback, ambiguous } = inferIntent(text, amount);
-  const customerName = isFallback ? undefined : extractCustomerName(text, intent);
+  const customerName = isFallback ? undefined : extractCustomerName(rawTranscript, intent);
   const description = inferDescription(text, intent, customerName);
+  const lower = text.toLowerCase();
+  const methods = [
+    { pattern: /\b(?:cash|nakad)\b|(?:नकद|कैश)/i, method: 'CASH' as const },
+    { pattern: /\bupi\b|यूपीआई/i, method: 'UPI' as const },
+    { pattern: /\b(?:bank\s+transfer|bank)\b|बैंक/i, method: 'BANK_TRANSFER' as const },
+    { pattern: /\bother\b|अन्य/i, method: 'OTHER' as const },
+  ].filter(({ pattern }) => pattern.test(lower) || pattern.test(text));
+  const paymentMethod = methods.length === 1 ? methods[0].method : undefined;
 
   const readIntentsNotNeedingCustomer = ['GET_TOTAL_OUTSTANDING', 'GET_TODAY_TRANSACTIONS'];
   const readIntentsNeedingCustomer = ['GET_BALANCE', 'GET_CUSTOMER_TRANSACTIONS'];
   const writeIntents = ['ADD_CREDIT', 'RECORD_PAYMENT', 'ADD_SALE', 'ADD_EXPENSE'];
 
-  const customerNameRequired = readIntentsNeedingCustomer.includes(intent) || writeIntents.includes(intent) || intent === 'ADD_CUSTOMER';
-  const amountRequired = writeIntents.includes(intent);
+  const customerNameRequired = readIntentsNeedingCustomer.includes(intent)
+    || ['ADD_CREDIT', 'RECORD_PAYMENT', 'ADD_CUSTOMER', 'CLARIFICATION_REQUIRED'].includes(intent);
+  const amountRequired = writeIntents.includes(intent) || intent === 'CLARIFICATION_REQUIRED';
+  const paymentMethodRequired = ['RECORD_PAYMENT', 'ADD_EXPENSE'].includes(intent);
   const missingFields = [
-    ambiguous ? 'intent' : null,
+    intent === 'CLARIFICATION_REQUIRED' ? 'transactionType' : ambiguous && isFallback ? 'intent' : null,
     customerNameRequired && !customerName ? 'customerName' : null,
     amountRequired && amount === null ? 'amount' : null,
+    paymentMethodRequired && !paymentMethod ? 'paymentMethod' : null,
   ].filter(Boolean) as string[];
 
   let confidence: number;
-  if (isFallback || ambiguous) confidence = 0;
+  if (isFallback || ambiguous || intent === 'CLARIFICATION_REQUIRED') confidence = 0;
   else if (intent === 'ADD_CUSTOMER') confidence = customerName ? 0.9 : 0.5;
   else if (readIntentsNotNeedingCustomer.includes(intent)) confidence = 0.9;
   else if (readIntentsNeedingCustomer.includes(intent)) confidence = customerName ? 0.9 : 0.5;
@@ -389,6 +416,8 @@ export async function interpretTranscript(rawTranscript: string): Promise<Parsed
     intent,
     customerName: customerName ?? undefined,
     amount: amount ?? undefined,
+    originalTranscript: rawTranscript,
+    paymentMethod,
     description,
     confidence,
     missingFields,
