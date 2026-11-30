@@ -17,7 +17,7 @@ export default function ProfilePage() {
 
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<'profile.unableToLoad' | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -34,7 +34,7 @@ export default function ProfilePage() {
             completeAuthenticatedSession();
             router.push('/login');
           } else {
-            setError(err instanceof Error ? err.message : t('profile.unableToLoad'));
+            setError('profile.unableToLoad');
           }
         }
       })
@@ -71,8 +71,8 @@ export default function ProfilePage() {
             <div className="mx-auto max-w-2xl text-center">
               <Card className="bg-forest text-beige">
                 <CardContent className="py-12">
-                  <h1 className="text-2xl font-semibold">Unable to load profile</h1>
-                  <p className="mt-2 text-beige/80">Please try again or <a href="/login" className="underline hover:text-purple">sign in</a>.</p>
+                  <h1 className="text-2xl font-semibold">{t('profile.unableToLoad')}</h1>
+                  <p className="mt-2 text-beige/80">{t('profile.tryAgain')} <a href="/login" className="underline hover:text-purple">{t('profile.signIn')}</a>.</p>
                 </CardContent>
               </Card>
           </div>
@@ -84,20 +84,20 @@ export default function ProfilePage() {
   return (
     <div className="mx-auto max-w-2xl">
             <header className="mb-8">
-              <h1 className="text-3xl font-semibold text-forest">Profile</h1>
-              <p className="mt-1 text-muted">Manage your account settings</p>
+              <h1 className="text-3xl font-semibold text-forest">{t('profile.title')}</h1>
+              <p className="mt-1 text-muted">{t('profile.subtitle')}</p>
             </header>
 
             {error && (
               <div className="mb-6 rounded-md p-4 text-sm" role="alert" aria-live="polite">
-                <div className="rounded-lg border border-forest/15 bg-beige-light p-3 text-sm text-forest">{error}</div>
+                <div className="rounded-lg border border-forest/15 bg-beige-light p-3 text-sm text-forest">{t(error)}</div>
               </div>
             )}
 
             <Card className="mb-6">
               <CardHeader>
-                <CardTitle>Personal Information</CardTitle>
-                <CardDescription>View your account details</CardDescription>
+                <CardTitle>{t('profile.personalInfo')}</CardTitle>
+                <CardDescription>{t('profile.viewDetails')}</CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
                 <div>
@@ -140,8 +140,8 @@ export default function ProfilePage() {
 
             <Card className="mb-6 border-forest/20">
               <CardHeader>
-                <CardTitle className="text-forest-dark">Danger Zone</CardTitle>
-                <CardDescription className="text-muted">Irreversible actions</CardDescription>
+                <CardTitle className="text-forest-dark">{t('profile.dangerZone')}</CardTitle>
+                <CardDescription className="text-muted">{t('profile.irreversible')}</CardDescription>
               </CardHeader>
               <CardContent>
                 <Button
@@ -149,15 +149,15 @@ export default function ProfilePage() {
                   onClick={handleLogout}
                   className="w-full sm:w-auto"
                 >
-                  Sign Out
+                  {t('profile.signOut')}
                 </Button>
               </CardContent>
             </Card>
 
             <Card>
               <CardHeader>
-                <CardTitle>Account Information</CardTitle>
-                <CardDescription>Read-only account details</CardDescription>
+                <CardTitle>{t('profile.accountInfo')}</CardTitle>
+                <CardDescription>{t('profile.readOnly')}</CardDescription>
               </CardHeader>
               <CardContent className="space-y-3 text-sm">
                 <dl className="grid gap-2 sm:grid-cols-2">

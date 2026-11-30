@@ -8,6 +8,7 @@ import { useAuth } from '@/components/auth/auth-provider';
 import { Button } from '@/components/ui/button';
 import { ApiError } from '@/lib/api-client';
 import { createFirstBusiness, createIdempotencyKey, FIRST_BUSINESS_OPERATION_PREFIX, currentSessionSubject } from '@/lib/signup-api';
+import { useLanguage, type TranslationKey } from '@/lib/i18n/language';
 
 type PendingBusinessOperation = { name: string; key: string };
 
@@ -22,21 +23,25 @@ function parsePendingOperation(value: string | null): PendingBusinessOperation |
   return null;
 }
 
-function businessSetupError(error: unknown) {
-  if (!(error instanceof ApiError)) return 'We could not confirm shop setup. Check your businesses before trying again.';
-  if (error.status === 400) return error.message === 'Validation failed' ? 'Check the shop name and try again.' : error.message;
-  if (error.status === 401) return 'Your sign-in expired. Sign in again, then check your business list.';
-  if (error.status === 403) return 'You cannot create a shop yet. Verify your phone first or sign in with your verified phone.';
-  if (error.status === 409) return 'Shop setup conflicts with an existing request or business. Refresh your business list before trying again.';
-  if (error.status === 429) return 'Too many shop setup attempts. Please wait before trying again.';
+function businessSetupError(error: unknown): TranslationKey {
+  if (!(error instanceof ApiError)) return 'business.setupError';
+  if (error.status === 400) return 'business.invalidShopName';
+  if (error.status === 401) return 'business.signInExpired';
+  if (error.status === 403) return 'business.verifyPhone';
+  if (error.status === 409) return 'business.setupConflict';
+  if (error.status === 429) return 'business.tooManySetupAttempts';
   if (error.kind === 'network' || error.kind === 'timeout' || error.kind === 'aborted' || error.kind === 'session-changed' || error.kind === 'invalid-response' || (error.status !== undefined && error.status >= 500)) {
-    return 'We could not confirm whether your shop was created. Do not start a new setup. Retry the same shop name safely or refresh your business list.';
+    return 'business.setupUncertain';
   }
-  return error.message;
+  return 'business.setupError';
 }
 
-function roleLabel(role: string) {
-  return role.charAt(0) + role.slice(1).toLowerCase();
+function roleLabel(role: string, t: (key: TranslationKey) => string) {
+  const normalized = role.toUpperCase();
+  if (normalized === 'OWNER') return t('business.ownerRole');
+  if (normalized === 'ADMIN') return t('business.adminRole');
+  if (normalized === 'MEMBER') return t('business.memberRole');
+  return role;
 }
 
 export default function BusinessSelectionPage() {
@@ -55,10 +60,11 @@ export default function BusinessSelectionPage() {
     getToken,
   } = useAuth();
   const router = useRouter();
-  const [selectionError, setSelectionError] = useState('');
-  const [logoutError, setLogoutError] = useState('');
+  const { t } = useLanguage();
+  const [selectionError, setSelectionError] = useState<TranslationKey | ''>('');
+  const [logoutError, setLogoutError] = useState<TranslationKey | ''>('');
   const [businessName, setBusinessName] = useState('');
-  const [businessFeedback, setBusinessFeedback] = useState('');
+  const [businessFeedback, setBusinessFeedback] = useState<TranslationKey | ''>('');
   const [businessFeedbackIsError, setBusinessFeedbackIsError] = useState(false);
   const [invalidBusinessName, setInvalidBusinessName] = useState(false);
   const [creatingBusiness, setCreatingBusiness] = useState(false);
@@ -76,7 +82,7 @@ export default function BusinessSelectionPage() {
       if (operation) {
         setPendingOperation(operation);
         setBusinessName(operation.name);
-        setBusinessFeedback('A previous shop setup may have completed. Retry with the same shop name, or refresh your business list first.');
+        setBusinessFeedback('business.previousSetup');
         setBusinessFeedbackIsError(false);
       }
     } catch { /* The in-memory operation still protects retries during this page session. */ }
@@ -86,7 +92,7 @@ export default function BusinessSelectionPage() {
     setLogoutError('');
     const ok = await logout();
     if (ok) router.replace('/login');
-    else setLogoutError('A saved change is pending or its result is uncertain. Do not repeat it; sign-out is blocked until you have reviewed the result.');
+    else setLogoutError('business.signOutBlocked');
   };
 
   useEffect(() => {
@@ -103,10 +109,10 @@ export default function BusinessSelectionPage() {
     setSelectionError('');
     if (!selectBusiness(businessId)) {
       setSelectionError(financialOperationStatus === 'uncertain'
-        ? 'A saved change has an uncertain result. Do not repeat it. Acknowledge the warning on the dashboard before switching businesses.'
+        ? 'business.changeUncertain'
         : financialOperationStatus === 'pending'
-          ? 'Wait for the current saved change to finish before switching businesses.'
-          : 'This business is no longer available to your account. Refresh the list and try again.');
+          ? 'business.changePending'
+          : 'business.noLongerAvailable');
       return;
     }
     router.replace('/dashboard');
@@ -119,13 +125,13 @@ export default function BusinessSelectionPage() {
     if (normalizedName.length < 2 || normalizedName.length > 120) {
       setInvalidBusinessName(true);
       window.requestAnimationFrame(() => document.getElementById('first-business-name')?.focus());
-      setBusinessFeedback('Shop name must be between 2 and 120 characters.');
+      setBusinessFeedback('business.shopNameRange');
       setBusinessFeedbackIsError(true);
       return;
     }
     setInvalidBusinessName(false);
     if (pendingOperation && pendingOperation.name !== normalizedName) {
-      setBusinessFeedback('A previous shop setup may have completed. Retry that same shop name or refresh your business list before starting another setup.');
+      setBusinessFeedback('business.previousSetupRetry');
       setBusinessFeedbackIsError(true);
       return;
     }
@@ -134,7 +140,7 @@ export default function BusinessSelectionPage() {
     if (operationStorageKey && !pendingOperation) {
       try { window.sessionStorage.setItem(operationStorageKey, JSON.stringify(operation)); }
       catch {
-        setBusinessFeedback('This browser could not save a safe retry reference. Please enable session storage and try again.');
+        setBusinessFeedback('business.storageError');
         setBusinessFeedbackIsError(true);
         return;
       }
@@ -143,7 +149,7 @@ export default function BusinessSelectionPage() {
     setPendingOperation(operation);
     creationLock.current = true;
     setCreatingBusiness(true);
-    setBusinessFeedback('Setting up your shop…');
+    setBusinessFeedback('business.settingUpShop');
     setBusinessFeedbackIsError(false);
     try {
       const result = await createFirstBusiness(normalizedName, operation.key, AbortSignal.timeout(20_000));
@@ -152,14 +158,14 @@ export default function BusinessSelectionPage() {
         try { window.sessionStorage.removeItem(operationStorageKey); } catch { /* The server response confirms creation; memberships will reconcile it. */ }
       }
       setPendingOperation(null);
-      setBusinessFeedback(`“${result.business.name}” created. Opening your ledger…`);
+      setBusinessFeedback('business.createdLedger');
       setBusinessFeedbackIsError(false);
       await refreshMemberships(true);
       const ok = selectBusiness(result.business.id);
       if (ok) {
         router.replace('/dashboard');
       } else {
-        setBusinessFeedback('Business created but could not select it automatically. Please select it from the list below.');
+        setBusinessFeedback('business.createdButNotSelected');
         setBusinessFeedbackIsError(true);
       }
     } catch (error) {
@@ -179,7 +185,7 @@ export default function BusinessSelectionPage() {
     refreshListPending.current = true;
     void refreshMemberships(true).then(refreshed => {
       if (!refreshed) return;
-      setBusinessFeedback('Business list refreshed. If your shop setup completed, select it below.');
+      setBusinessFeedback('business.listRefreshed');
       setBusinessFeedbackIsError(false);
     }).catch(() => undefined).finally(() => { refreshListPending.current = false; });
   };
@@ -191,7 +197,7 @@ export default function BusinessSelectionPage() {
   return (
     <main className="min-h-screen bg-beige px-5 py-8 text-forest sm:grid sm:place-items-center sm:py-12">
       <div className="mx-auto w-full max-w-2xl">
-        <Link href="/" className="mx-auto flex min-h-11 w-fit items-center gap-3 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest" aria-label="HisabNaki home">
+        <Link href="/" className="mx-auto flex min-h-11 w-fit items-center gap-3 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest" aria-label={t('business.home')}>
           <span className="flex h-9 w-9 items-center justify-center rounded-md bg-purple"><Mic aria-hidden="true" className="h-5 w-5" /></span>
           <span className="text-xl font-bold tracking-tight">HisabNaki</span>
         </Link>
@@ -199,61 +205,61 @@ export default function BusinessSelectionPage() {
         <section className="mt-7 rounded-xl border border-forest/10 bg-beige-light p-5 shadow-sm sm:mt-8 sm:p-8" aria-labelledby="business-selection-heading">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div>
-              <h1 id="business-selection-heading" className="text-2xl font-semibold tracking-tight">Choose your business</h1>
-              <p className="mt-2 text-sm text-muted">Select the shop you want to work with. You can switch businesses later.</p>
+              <h1 id="business-selection-heading" className="text-2xl font-semibold tracking-tight">{t('business.selectionTitle')}</h1>
+              <p className="mt-2 text-sm text-muted">{t('business.selectionSubtitle')}</p>
             </div>
-            <Button type="button" variant="outline" onClick={signOut}>Log out</Button>
+            <Button type="button" variant="outline" onClick={signOut}>{t('business.logOut')}</Button>
           </div>
 
-          {selectionError && <p role="alert" className="mt-5 rounded-md border border-forest/15 bg-beige p-3 text-sm">{selectionError}</p>}
-          {logoutError && <p role="alert" className="mt-5 rounded-md border border-forest/15 bg-beige p-3 text-sm">{logoutError}</p>}
-          {businessAccessError && <p role="alert" className="mt-5 rounded-md border border-forest/15 bg-beige p-3 text-sm">{businessAccessError}</p>}
+          {selectionError && <p role="alert" className="mt-5 rounded-md border border-forest/15 bg-beige p-3 text-sm">{t(selectionError)}</p>}
+          {logoutError && <p role="alert" className="mt-5 rounded-md border border-forest/15 bg-beige p-3 text-sm">{t(logoutError)}</p>}
+          {businessAccessError && <p role="alert" className="mt-5 rounded-md border border-forest/15 bg-beige p-3 text-sm">{t('business.accessDenied')}</p>}
 
           {isLoading ? (
-            <p role="status" className="mt-6 rounded-lg border border-forest/10 bg-beige p-4 text-sm text-forest">Loading your businesses…</p>
+            <p role="status" className="mt-6 rounded-lg border border-forest/10 bg-beige p-4 text-sm text-forest">{t('business.loading')}</p>
           ) : isError ? (
-            <div className="mt-6 rounded-lg border border-forest/10 bg-beige p-4" role="group" aria-label="Membership loading error">
-              {createdBusinessName && <p role="status" className="mb-3 text-sm text-forest">“{createdBusinessName}” was created. Refresh the list to select it.</p>}
-              <p role="alert" className="text-sm text-forest">{membershipsError || 'Could not load your businesses.'}</p>
-              <Button type="button" className="mt-4" onClick={() => { void refreshMemberships().catch(() => undefined); }}>Retry</Button>
+            <div className="mt-6 rounded-lg border border-forest/10 bg-beige p-4" role="group" aria-label={t('business.membershipLoadError')}>
+              {createdBusinessName && <p role="status" className="mb-3 text-sm text-forest">{t('business.refreshCreated', { name: createdBusinessName })}</p>}
+              <p role="alert" className="text-sm text-forest">{t('business.loadingError')}</p>
+              <Button type="button" className="mt-4" onClick={() => { void refreshMemberships().catch(() => undefined); }}>{t('business.retry')}</Button>
             </div>
           ) : !hasBusinesses ? (
             <div className="mt-6 rounded-lg border border-forest/10 bg-beige p-4 sm:p-5">
-              <h2 id="first-shop-heading" className="text-lg font-semibold">Set up your first shop</h2>
-              <p className="mt-2 text-sm leading-6 text-muted">Create a shop to keep its customers and daily ledger together. You’ll choose the shop before opening dashboard data.</p>
-              {businessFeedback && <p id="business-setup-feedback" className="mt-4 rounded-md border border-forest/15 bg-beige-light p-3 text-sm leading-5 text-forest" role={invalidBusinessName ? undefined : businessFeedbackIsError ? 'alert' : 'status'}>{businessFeedback}</p>}
+              <h2 id="first-shop-heading" className="text-lg font-semibold">{t('business.setUpFirst')}</h2>
+              <p className="mt-2 text-sm leading-6 text-muted">{t('business.createShopDetail')}</p>
+              {businessFeedback && <p id="business-setup-feedback" className="mt-4 rounded-md border border-forest/15 bg-beige-light p-3 text-sm leading-5 text-forest" role={invalidBusinessName ? undefined : businessFeedbackIsError ? 'alert' : 'status'}>{t(businessFeedback, { name: createdBusinessName })}</p>}
               {createdBusinessName ? (
-                <Button type="button" variant="outline" className="mt-4 w-full sm:w-auto" onClick={refreshBusinessList}>Refresh business list</Button>
+                <Button type="button" variant="outline" className="mt-4 w-full sm:w-auto" onClick={refreshBusinessList}>{t('business.refreshList')}</Button>
               ) : (
                 <>
                   <form className="mt-4 space-y-4" aria-labelledby="first-shop-heading" onSubmit={createBusiness} noValidate>
                     <div>
-                      <label htmlFor="first-business-name" className="mb-1.5 block text-sm font-medium">Shop name</label>
+                      <label htmlFor="first-business-name" className="mb-1.5 block text-sm font-medium">{t('business.shopNameLabel')}</label>
                       <input id="first-business-name" name="businessName" autoComplete="organization" required maxLength={120} value={businessName} onChange={event => setBusinessName(event.target.value)} disabled={Boolean(pendingOperation) || creatingBusiness} className="min-h-11 w-full rounded-md border border-forest/60 bg-white px-3 text-base text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest disabled:opacity-70" aria-invalid={invalidBusinessName || undefined} aria-describedby={invalidBusinessName ? 'business-name-help business-setup-feedback' : 'business-name-help'} />
-                      <p id="business-name-help" className="mt-1 text-xs leading-5 text-muted">Use 2 to 120 characters.</p>
+                      <p id="business-name-help" className="mt-1 text-xs leading-5 text-muted">{t('business.nameHelp')}</p>
                     </div>
                     <Button type="submit" className="w-full sm:w-auto" disabled={creatingBusiness} aria-busy={creatingBusiness}>
-                      {creatingBusiness ? 'Setting up shop…' : pendingOperation ? 'Retry shop setup safely' : 'Create shop'}
+                      {creatingBusiness ? t('business.settingUpShop') : pendingOperation ? t('business.retrySetup') : t('business.createShop')}
                     </Button>
                   </form>
-                  {businessFeedbackIsError && <Button type="button" variant="outline" className="mt-3 w-full sm:w-auto" onClick={refreshBusinessList}>Refresh business list</Button>}
+                  {businessFeedbackIsError && <Button type="button" variant="outline" className="mt-3 w-full sm:w-auto" onClick={refreshBusinessList}>{t('business.refreshList')}</Button>}
                 </>
               )}
             </div>
           ) : (
             <>
-              <ul className="mt-6 space-y-3" aria-label="Active business memberships">
+              <ul className="mt-6 space-y-3" aria-label={t('business.memberships')}>
                 {memberships.map(membership => {
                   const isSelected = selectedBusiness?.businessId === membership.businessId;
                   return (
                     <li key={membership.membershipId} className="flex flex-col gap-4 rounded-lg border border-forest/15 bg-beige p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
                       <div className="min-w-0">
                         <h2 className="break-words text-base font-semibold text-forest">{membership.businessName}</h2>
-                        <p className="mt-1 text-sm text-muted">Your role: {roleLabel(membership.role)}</p>
-                        {isSelected && <p className="mt-1 text-xs font-medium text-forest">Currently selected</p>}
+                        <p className="mt-1 text-sm text-muted">{t('business.roleLabel', { role: roleLabel(membership.role, t) })}</p>
+                        {isSelected && <p className="mt-1 text-xs font-medium text-forest">{t('business.currentlySelected')}</p>}
                       </div>
                       <Button type="button" className="w-full shrink-0 sm:w-auto" onClick={() => chooseBusiness(membership.businessId)}>
-                        {isSelected ? 'Open this business' : 'Select business'}
+                        {isSelected ? t('business.openThis') : t('business.select')}
                       </Button>
                     </li>
                   );
@@ -265,15 +271,15 @@ export default function BusinessSelectionPage() {
                   <Plus className="h-5 w-5" aria-hidden="true" />
                 </span>
                 <div className="text-left">
-                  <h3 className="font-semibold text-forest">Add another business</h3>
-                  <p className="mt-1 text-sm text-muted">The current system only supports your first business. Contact support for multi-business access.</p>
+                  <h3 className="font-semibold text-forest">{t('business.addAnother')}</h3>
+                  <p className="mt-1 text-sm text-muted">{t('business.multiBusinessInfo')}</p>
                 </div>
               </div>
             </>
           )}
         </section>
 
-        <Link href="/" className="mx-auto mt-5 flex min-h-11 w-fit items-center px-2 text-sm font-medium text-forest underline underline-offset-4 hover:text-forest-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">Back to site</Link>
+        <Link href="/" className="mx-auto mt-5 flex min-h-11 w-fit items-center px-2 text-sm font-medium text-forest underline underline-offset-4 hover:text-forest-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">{t('business.backToSite')}</Link>
       </div>
     </main>
   );

@@ -17,7 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '@/components/auth/auth-provider';
-import { useLanguage } from '@/lib/i18n/language';
+import { useLanguage, type TranslationKey } from '@/lib/i18n/language';
 
 type NavItem = {
   href: string;
@@ -26,7 +26,7 @@ type NavItem = {
   match: (pathname: string) => boolean;
 };
 
-const NAV_ITEMS: Array<Omit<NavItem,'label'> & {labelKey:string}> = [
+const NAV_ITEMS: Array<Omit<NavItem, 'label'> & { labelKey: TranslationKey }> = [
   { href: '/dashboard', labelKey: 'nav.dashboard', icon: LayoutDashboard, match: (p) => p === '/dashboard' },
   { href: '/transactions', labelKey: 'nav.transactions', icon: List, match: (p) => p.startsWith('/transactions') },
   { href: '/customers', labelKey: 'nav.customers', icon: Users, match: (p) => p.startsWith('/customers') },
@@ -51,7 +51,7 @@ export function DashboardSidebar({
   const router = useRouter();
   const { user, logout, clearSelectedBusiness, beginBusinessSwitch, selectedBusiness, status } = useAuth();
   const { language, setLanguage, t } = useLanguage();
-  const [message, setMessage] = useState('');
+  const [switchError, setSwitchError] = useState(false);
   const drawerRef = useRef<HTMLElement>(null);
 
   const closeMobile = useCallback(() => onMobileOpenChange(false), [onMobileOpenChange]);
@@ -75,10 +75,10 @@ export function DashboardSidebar({
   }, [mobileOpen, closeMobile]);
 
   const switchBusiness = () => {
-    setMessage('');
+    setSwitchError(false);
     const result = beginBusinessSwitch();
     if (!result.ok) {
-      setMessage(result.message);
+      setSwitchError(true);
       return;
     }
     closeMobile();
@@ -187,10 +187,10 @@ export function DashboardSidebar({
         </nav>
 
         <div className="border-t border-beige/10 p-2">
-          {message && !isCollapsed && (
+          {switchError && !isCollapsed && (
             <div role="alert" className="mb-2 rounded-[10px] border border-beige/15 bg-white/10 p-3 text-xs leading-5 text-beige">
-              <p>{message}</p>
-              <button type="button" onClick={() => setMessage('')} className="mt-1 font-semibold underline underline-offset-2">{t('common.dismiss')}</button>
+              <p>{t('nav.switchBusinessError')}</p>
+              <button type="button" onClick={() => setSwitchError(false)} className="mt-1 font-semibold underline underline-offset-2">{t('common.dismiss')}</button>
             </div>
           )}
           <div className={cn('mb-2 flex items-center rounded-[10px] bg-white/5 p-1', isCollapsed ? 'flex-col gap-1' : 'gap-1')}>
@@ -213,7 +213,7 @@ export function DashboardSidebar({
               </span>
               {!isCollapsed && (
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-beige">{user?.name ?? 'User'}</p>
+                  <p className="truncate text-sm font-medium text-beige">{user?.name ?? t('nav.user')}</p>
                   <p className="truncate text-xs text-beige/60">{user?.email ?? user?.phone ?? t('nav.profile')}</p>
                 </div>
               )}
@@ -263,7 +263,7 @@ export function DashboardSidebar({
           <aside
             ref={drawerRef}
             id="dashboard-mobile-drawer"
-            aria-label="Dashboard navigation"
+            aria-label={t('nav.dashboardNav')}
             className="absolute inset-y-0 left-0 flex w-[min(20rem,calc(100vw-1.5rem))] flex-col bg-forest shadow-2xl"
           >
             {navContent(true)}
@@ -272,7 +272,7 @@ export function DashboardSidebar({
       )}
 
       <aside
-        aria-label="Dashboard navigation"
+        aria-label={t('nav.dashboardNav')}
         className={cn(
           'fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-beige/10 bg-forest transition-[width] duration-200 ease-out md:flex',
           collapsed ? 'w-[5.5rem]' : 'w-[17rem]'

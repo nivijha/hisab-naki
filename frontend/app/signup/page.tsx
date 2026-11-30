@@ -8,20 +8,21 @@ import { ApiError } from '@/lib/api-client';
 import { registerPrototypeSignup, PENDING_SIGNUP_PHONE_KEY } from '@/lib/signup-api';
 import { useAuth } from '@/components/auth/auth-provider';
 import { Button } from '@/components/ui/button';
+import { useLanguage, type TranslationKey } from '@/lib/i18n/language';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-function messageFor(error: unknown) {
-  if (!(error instanceof ApiError)) return 'We could not start signup. Please try again.';
-  if (error.status === 400) return error.message === 'Validation failed' ? 'Check your name, email, and password format.' : error.message;
+function messageFor(error: unknown): TranslationKey {
+  if (!(error instanceof ApiError)) return 'auth.signupFailed';
+  if (error.status === 400) return 'auth.signupInvalidFields';
   if (error.status === 409) {
-    if (/already registered/i.test(error.message)) return 'This email is already registered. Please sign in with your email and password.';
-    return error.message || 'Signup is not available in this environment. Try again later.';
+    if (/already registered/i.test(error.message)) return 'auth.emailAlreadyRegistered';
+    return 'auth.signupUnavailable';
   }
-  if (error.status === 429) return 'Too many signup attempts. Please wait before trying again.';
-  if (error.status === 503 || (error.status && error.status >= 500)) return 'Phone verification is temporarily unavailable. You can retry signup or continue to verification if a code may already have been sent.';
-  if (error.kind === 'network' || error.kind === 'aborted' || error.kind === 'invalid-response') return 'We could not confirm whether signup completed. You can continue to verification and request a code, or safely retry signup.';
-  return error.message;
+  if (error.status === 429) return 'auth.tooManySignups';
+  if (error.status === 503 || (error.status && error.status >= 500)) return 'auth.verificationUnavailable';
+  if (error.kind === 'network' || error.kind === 'aborted' || error.kind === 'invalid-response') return 'auth.signupUncertain';
+  return 'auth.signupFailed';
 }
 
 function isValidEmail(value: string): boolean {
@@ -56,6 +57,7 @@ function InputWithIcon({
 export default function SignupPage() {
   const router = useRouter();
   const { completeAuthenticatedSession } = useAuth();
+  const { t } = useLanguage();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -63,7 +65,7 @@ export default function SignupPage() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [feedback, setFeedback] = useState('');
+  const [feedback, setFeedback] = useState<TranslationKey | ''>('');
   const [continuePhone, setContinuePhone] = useState('');
   const [invalidField, setInvalidField] = useState<'signup-name' | 'signup-email' | 'signup-phone' | 'signup-password' | 'signup-confirm-password' | ''>('');
   const submitLock = useRef(false);
@@ -100,19 +102,19 @@ export default function SignupPage() {
     const normalizedEmail = email.trim().toLowerCase();
     const normalizedPhone = phone.trim();
     if (normalizedName.length < 2 || !normalizedPhone || password.length < 8 || password.length > 128) {
-      setFeedback('Enter your name, a valid phone number, and a password between 8 and 128 characters.');
+      setFeedback('auth.signupNamePhonePassword');
       if (!normalizedName) setInvalidField('signup-name');
       else if (!normalizedPhone) setInvalidField('signup-phone');
       else setInvalidField('signup-password');
       return;
     }
     if (password !== confirmPassword) {
-      setFeedback('The passwords do not match.');
+      setFeedback('auth.passwordsMismatch');
       setInvalidField('signup-confirm-password');
       return;
     }
     if (!isValidEmail(normalizedEmail)) {
-      setFeedback('Enter a valid email address.');
+      setFeedback('auth.invalidEmail');
       setInvalidField('signup-email');
       return;
     }
@@ -147,7 +149,7 @@ export default function SignupPage() {
         <Link
           href="/"
           className="mx-auto flex min-h-12 w-fit items-center gap-3 rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest"
-          aria-label="HisabNaki home"
+          aria-label={t('auth.home')}
         >
           <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-purple">
             <Mic aria-hidden="true" className="h-6 w-6 text-forest" />
@@ -160,21 +162,21 @@ export default function SignupPage() {
             <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-forest/10">
               <User className="h-7 w-7 text-forest" aria-hidden="true" />
             </div>
-            <h1 id="signup-heading" className="text-2xl font-semibold tracking-tight text-forest">Create your account</h1>
-            <p className="mt-2 text-sm leading-6 text-muted">Enter your name, email, and a password to get started.</p>
+            <h1 id="signup-heading" className="text-2xl font-semibold tracking-tight text-forest">{t('auth.signupTitle')}</h1>
+            <p className="mt-2 text-sm leading-6 text-muted">{t('auth.signupDescription')}</p>
           </div>
 
           <form className="space-y-5" aria-labelledby="signup-heading" onSubmit={submit} noValidate>
             <div>
               <label htmlFor="signup-name" className="mb-2 block text-sm font-medium text-forest">
-                Full name
+                {t('auth.fullName')}
               </label>
               <InputWithIcon
                 id="signup-name"
                 name="name"
                 autoComplete="name"
                 icon={User}
-                iconAlt="Name"
+                iconAlt={t('auth.fullName')}
                 required
                 maxLength={100}
                 value={name}
@@ -188,7 +190,7 @@ export default function SignupPage() {
 
             <div>
               <label htmlFor="signup-email" className="mb-2 block text-sm font-medium text-forest">
-                Email address
+                {t('auth.emailAddress')}
               </label>
               <InputWithIcon
                 id="signup-email"
@@ -197,22 +199,22 @@ export default function SignupPage() {
                 inputMode="email"
                 autoComplete="email"
                 icon={Mail}
-                iconAlt="Email"
+                iconAlt={t('auth.emailAddress')}
                 required
                 value={email}
                 onChange={event => setEmail(event.target.value)}
                 onBlur={event => handleBlur('signup-email', event.target.value)}
-                placeholder="user@example.com"
+                placeholder={t('auth.emailPlaceholder')}
                 aria-describedby="signup-email-help"
                 aria-invalid={invalidField === 'signup-email' || undefined}
                 disabled={submitting}
               />
-              <p id="signup-email-help" className="mt-1.5 text-xs leading-5 text-muted">We will use this email to sign you in later.</p>
+              <p id="signup-email-help" className="mt-1.5 text-xs leading-5 text-muted">{t('auth.emailHelp')}</p>
             </div>
 
             <div>
               <label htmlFor="signup-phone" className="mb-2 block text-sm font-medium text-forest">
-                Phone number
+                {t('auth.phoneNumber')}
               </label>
               <InputWithIcon
                 id="signup-phone"
@@ -221,22 +223,22 @@ export default function SignupPage() {
                 inputMode="tel"
                 autoComplete="tel"
                 icon={Smartphone}
-                iconAlt="Phone"
+                iconAlt={t('auth.phoneNumber')}
                 required
                 value={phone}
                 onChange={event => setPhone(event.target.value)}
                 onBlur={event => handleBlur('signup-phone', event.target.value)}
-                placeholder="10-digit Indian mobile number"
+                placeholder={t('auth.phonePlaceholder')}
                 aria-describedby="signup-phone-help"
                 aria-invalid={invalidField === 'signup-phone' || undefined}
                 disabled={submitting}
               />
-              <p id="signup-phone-help" className="mt-1.5 text-xs leading-5 text-muted">Use an Indian mobile number or include the country code.</p>
+              <p id="signup-phone-help" className="mt-1.5 text-xs leading-5 text-muted">{t('auth.phoneHelp')}</p>
             </div>
 
             <div>
               <label htmlFor="signup-password" className="mb-2 block text-sm font-medium text-forest">
-                Password
+                {t('auth.password')}
               </label>
               <div className="relative">
                 <InputWithIcon
@@ -245,7 +247,7 @@ export default function SignupPage() {
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="new-password"
                   icon={Lock}
-                  iconAlt="Password"
+                  iconAlt={t('auth.password')}
                   required
                   minLength={8}
                   maxLength={128}
@@ -259,19 +261,19 @@ export default function SignupPage() {
                 <button
                   type="button"
                   className="absolute inset-y-0 right-0 flex min-h-11 min-w-11 items-center justify-center pr-3 text-forest/60 hover:text-forest focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-forest rounded-r-md transition-colors"
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  aria-label={showPassword ? t('auth.hidePassword') : t('auth.showPassword')}
                   aria-pressed={showPassword}
                   onClick={() => setShowPassword(value => !value)}
                 >
                   {showPassword ? <EyeOff aria-hidden="true" className="h-5 w-5" /> : <Eye aria-hidden="true" className="h-5 w-5" />}
                 </button>
               </div>
-              <p id="password-help" className="mt-1.5 text-xs leading-5 text-muted">Use 8 to 128 characters.</p>
+              <p id="password-help" className="mt-1.5 text-xs leading-5 text-muted">{t('auth.passwordHelp')}</p>
             </div>
 
             <div>
               <label htmlFor="signup-confirm-password" className="mb-2 block text-sm font-medium text-forest">
-                Confirm password
+                {t('auth.confirmPassword')}
               </label>
               <InputWithIcon
                 id="signup-confirm-password"
@@ -279,7 +281,7 @@ export default function SignupPage() {
                 type={showPassword ? 'text' : 'password'}
                 autoComplete="new-password"
                 icon={Shield}
-                iconAlt="Confirm"
+                iconAlt={t('auth.confirmPassword')}
                 required
                 value={confirmPassword}
                 onChange={event => setConfirmPassword(event.target.value)}
@@ -301,7 +303,7 @@ export default function SignupPage() {
                     : 'border-forest/15 bg-beige-light text-forest'}
                 `}
               >
-                {feedback}
+                {t(feedback)}
               </p>
             )}
 
@@ -314,19 +316,19 @@ export default function SignupPage() {
                   catch { /* Verification page allows phone entry if storage is restricted. */ }
                 }}
               >
-                Continue to phone verification
+                {t('auth.continueVerification')}
               </Link>
             )}
 
             <Button type="submit" disabled={submitting} className="w-full" aria-busy={submitting}>
-              {submitting ? 'Creating your account…' : 'Create account'}
+              {submitting ? t('auth.creatingAccount') : t('auth.signup')}
             </Button>
           </form>
 
           <p className="mt-6 text-center text-sm text-muted">
-            Already have an account?{' '}
+            {t('auth.alreadyHaveAccount')}{' '}
             <Link href="/login" className="font-medium text-forest underline underline-offset-4 hover:text-forest-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest transition-colors">
-              Sign in
+              {t('auth.signIn')}
             </Link>
           </p>
         </section>
@@ -335,7 +337,7 @@ export default function SignupPage() {
           href="/"
           className="mx-auto mt-6 flex min-h-11 w-fit items-center px-2 text-sm font-medium text-forest underline underline-offset-4 hover:text-forest-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest transition-colors"
         >
-          Back to site
+          {t('auth.backToSite')}
         </Link>
       </div>
     </main>

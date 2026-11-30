@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { LogOut, User, Building2, ChevronDown } from 'lucide-react';
 import { useAuth } from '@/components/auth/auth-provider';
+import { useLanguage } from '@/lib/i18n/language';
 
 interface AccountDropdownProps {
   onClose?: () => void;
@@ -11,6 +12,7 @@ interface AccountDropdownProps {
 
 export function AccountDropdown({ onClose }: AccountDropdownProps) {
   const { user, logout, clearSelectedBusiness, beginBusinessSwitch } = useAuth();
+  const { t } = useLanguage();
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -104,7 +106,7 @@ export function AccountDropdown({ onClose }: AccountDropdownProps) {
         type="button"
         className="group flex h-11 items-center gap-1.5 rounded-full px-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple focus-visible:ring-offset-2 focus-visible:ring-offset-forest"
         onClick={() => setOpen(!open)}
-        aria-label="Account menu"
+        aria-label={t('nav.accountMenu')}
         aria-expanded={open}
         aria-haspopup="true"
         aria-controls={open ? 'account-dropdown' : undefined}
@@ -129,7 +131,7 @@ export function AccountDropdown({ onClose }: AccountDropdownProps) {
           className="absolute right-0 top-full z-50 mt-2 w-64 overflow-hidden rounded-md border border-forest/10 bg-white shadow-lg"
         >
           <div className="border-b border-forest/10 px-4 py-3">
-            <p className="truncate text-sm font-medium text-forest">{user?.name ?? 'User'}</p>
+            <p className="truncate text-sm font-medium text-forest">{user?.name ?? t('nav.user')}</p>
             <p className="truncate text-xs text-muted">{user?.email ?? user?.phone ?? ''}</p>
           </div>
 
@@ -143,7 +145,7 @@ export function AccountDropdown({ onClose }: AccountDropdownProps) {
               onClick={() => closeAndRestoreFocus()}
             >
               <User className="h-4 w-4 shrink-0 text-forest/50" aria-hidden="true" />
-              Profile
+              {t('nav.profile')}
             </Link>
 
             <Link
@@ -154,7 +156,7 @@ export function AccountDropdown({ onClose }: AccountDropdownProps) {
               onClick={handleSwitchBusiness}
             >
               <Building2 className="h-4 w-4 shrink-0 text-forest/50" aria-hidden="true" />
-              Switch Business
+              {t('nav.switchBusiness')}
             </Link>
 
             <div className="my-1.5 border-t border-forest/10" aria-hidden="true" />
@@ -167,7 +169,7 @@ export function AccountDropdown({ onClose }: AccountDropdownProps) {
               className="flex w-full items-center gap-3 rounded-sm px-3 py-2 text-sm text-red-600 hover:bg-red-50 focus:bg-red-50 focus:outline-none"
             >
               <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
-              Sign out
+              {t('nav.signOut')}
             </button>
           </div>
         </div>

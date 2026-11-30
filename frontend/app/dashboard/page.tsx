@@ -7,8 +7,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
 import { useAuth } from '@/components/auth/auth-provider';
-import { useLanguage } from '@/lib/i18n/language';
-import { transliterateName, formatDisplayDate } from '@/lib/i18n/display';
+import { useLanguage, type TranslationKey } from '@/lib/i18n/language';
+import { formatDisplayDate } from '@/lib/i18n/display';
 import { apiClient, ApiError } from '@/lib/api-client';
 import { formatInrAmount, readInrAmount } from '@/lib/inr';
 import { isSupportedPreviewWrite, normalizeTransactionPreview, type TransactionPreview } from '@/lib/preview-contract';
@@ -75,11 +75,7 @@ type SpeechRecognitionWindow = Window & {
 // Give the browser time to request permission and open the audio input.
 const SPEECH_STARTUP_TIMEOUT_MS = 10_000;
 
-const formatDate = (value: string) =>
-  new Date(value).toLocaleString('en-IN', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  });
+const formatDate = (value: string, language: 'en' | 'hi') => formatDisplayDate(value, language);
 
 const statCards = [
   { key: 'todaysSales', labelKey: 'dashboard.todaysSales', icon: <IndianRupee className="h-5 w-5" />, color: 'text-purple bg-purple/5' },
@@ -99,14 +95,15 @@ type PanelState<T> =
   | { status: 'not-found'; data?: never }
   | { status: 'success'; data: T };
 
-function panelErrorMessage(error: unknown) {
+function panelErrorMessage(error: unknown, t: ReturnType<typeof useLanguage>['t']) {
   if (!(error instanceof ApiError)) return undefined;
-  if (error.kind === 'timeout' || error.kind === 'network') return error.message;
-  if (error.status === 429) return 'Too many requests. Please wait before retrying.';
-  if (error.status && error.status >= 500) return 'HisabNaki is temporarily unavailable. Please try again later.';
+  if (error.kind === 'timeout' || error.kind === 'network') return t('common.networkError');
+  if (error.status === 429) return t('common.tooManyRequests');
+  if (error.status && error.status >= 500) return t('common.temporarilyUnavailable');
 }
 
 function useDashboardPanel<T>(path: string, normalize: (data: unknown) => T | null, handleNotFound = false, enabled = true) {
+  const { t } = useLanguage();
   const [state, setState] = useState<PanelState<T>>({ status: 'loading' });
   const [dataPath, setDataPath] = useState<string | null>(null);
   const request = useRef<AbortController | null>(null);
@@ -140,13 +137,13 @@ function useDashboardPanel<T>(path: string, normalize: (data: unknown) => T | nu
         return false;
       }
       if (request.current === controller) {
-        setState(previous => ({ status: 'error', data: previous.data, message: panelErrorMessage(error) }));
+        setState(previous => ({ status: 'error', data: previous.data, message: panelErrorMessage(error, t) }));
       }
       return false;
     } finally {
       if (request.current === controller) request.current = null;
     }
-  }, [handleNotFound, normalize, path]);
+  }, [handleNotFound, normalize, path, t]);
 
   useEffect(() => {
     active.current = enabled;
@@ -236,19 +233,20 @@ function normalizeCustomerLedger(value: unknown): CustomerLedger | null {
 }
 
 function TransactionRows({ transactions, customerLedger = false, onViewDetails, language = 'en' }: { transactions: Transaction[]; customerLedger?: boolean; onViewDetails?: (id: string, opener: HTMLButtonElement) => void; language?: 'en' | 'hi'; }) {
+  const { t } = useLanguage();
   return (
     <ul className="divide-y divide-forest/10" role="list">
       {transactions.map(transaction => (
         <li key={transaction.id} className="flex min-w-0 flex-col items-stretch justify-between gap-3 py-3 first:pt-1 sm:flex-row sm:items-center">
           <div className="min-w-0 flex-1 break-words">
             {customerLedger ? (
-              <p className="text-sm font-semibold leading-5 text-forest">{transaction.description || (language === 'hi' ? 'लेन-देन' : 'Transaction')}</p>
+              <p className="text-sm font-semibold leading-5 text-forest">{transaction.description || t('common.transaction')}</p>
             ) : (
-              <p className="text-sm font-semibold leading-5 text-forest">{transaction.customer?.name ? transliterateName(transaction.customer.name, language) : (language === 'hi' ? 'सामान्य' : 'General')}</p>
+              <p className="text-sm font-semibold leading-5 text-forest">{transaction.customer?.name || t('common.general')}</p>
             )}
             <p className="mt-1 text-xs leading-5 text-muted [overflow-wrap:anywhere]">
-              {!customerLedger && `${transaction.description || 'Transaction'} • `}
-              {formatDate(transaction.createdAt)}
+              {!customerLedger && `${transaction.description || t('common.transaction')} • `}
+              {formatDate(transaction.createdAt, language)}
             </p>
           </div>
           <div className="max-w-full shrink-0 text-left sm:max-w-[50%] sm:text-right">
@@ -258,10 +256,12 @@ function TransactionRows({ transactions, customerLedger = false, onViewDetails, 
             <p className={`mt-0.5 inline-block max-w-full rounded-full px-2 text-xs font-medium ${
               transaction.status === 'VOIDED' ? 'bg-beige-light text-muted' : transaction.type === 'PAYMENT' ? 'bg-purple/10 text-forest' : transaction.type === 'CREDIT' ? 'bg-beige text-forest' : 'text-muted'
             }`}>
-              {transaction.status === 'VOIDED' ? `Voided ${transaction.type === 'PAYMENT' ? 'repayment' : transaction.type.toLowerCase()}` : transaction.type === 'PAYMENT' ? 'Repayment' : transaction.type === 'CREDIT' ? 'Credit' : transaction.type}
+              {transaction.status === 'VOIDED'
+                ? t('transaction.voidedType', { type: t(transaction.type === 'PAYMENT' ? 'transaction.repays' : transaction.type === 'CREDIT' ? 'transaction.creditLabel' : transaction.type === 'SALE' ? 'transaction.saleLabel' : 'transaction.expenseLabel') })
+                : t(transaction.type === 'PAYMENT' ? 'transaction.repays' : transaction.type === 'CREDIT' ? 'transaction.creditLabel' : transaction.type === 'SALE' ? 'transaction.saleLabel' : 'transaction.expenseLabel')}
             </p>
             <TransactionRowStatus status={transaction.status} />
-            {onViewDetails && <Button type="button" variant="link" size="sm" className="mt-1 min-h-11 px-0 underline" aria-label={`View details for transaction ${transaction.id}`} onClick={event => onViewDetails(transaction.id, event.currentTarget)}>Details</Button>}
+            {onViewDetails && <Button type="button" variant="link" size="sm" className="mt-1 min-h-11 px-0 underline" aria-label={t('dashboard.detailsForTransaction', { id: transaction.id })} onClick={event => onViewDetails(transaction.id, event.currentTarget)}>{t('transaction.details')}</Button>}
           </div>
         </li>
       ))}
@@ -270,28 +270,28 @@ function TransactionRows({ transactions, customerLedger = false, onViewDetails, 
 }
 
 function TransactionDetails({ id, onClose }: { id: string; onClose: () => void }) {
-  const sectionId = `transaction-details-{id}`;
-  const { language } = useLanguage();
-  const { state, load } = useDashboardPanel<Transaction>(`/api/transactions/{encodeURIComponent(id)}`, normalizeTransaction, true);
+  const sectionId = `transaction-details-${id}`;
+  const { language, t } = useLanguage();
+  const { state, load } = useDashboardPanel<Transaction>(`/api/transactions/${encodeURIComponent(id)}`, normalizeTransaction, true);
   const detail = state.status === 'success' && state.data.id === id ? state.data : null;
 
   return (
-    <LedgerSection id={sectionId} title="Transaction details" onClose={onClose}>
+    <LedgerSection id={sectionId} title={t('dashboard.transactionDetails')} onClose={onClose}>
       {state.status === 'loading' ? (
-        <p role="status" className="min-h-16 text-sm text-muted">Loading transaction details…</p>
+        <p role="status" className="min-h-16 text-sm text-muted">{t('dashboard.loadingDetails')}</p>
       ) : state.status === 'not-found' ? (
-        <p role="status" className="text-sm text-muted">This transaction could not be found.</p>
+        <p role="status" className="text-sm text-muted">{t('transaction.notFound')}</p>
       ) : detail ? (
         <dl className="grid gap-2 text-sm sm:grid-cols-[auto_1fr]">
-          <dt className="font-medium text-muted">Type</dt><dd className="font-semibold text-forest">{detail.type === 'PAYMENT' ? 'Repayment' : detail.type === 'CREDIT' ? 'Credit' : detail.type}</dd>
-          <dt className="font-medium text-muted">Status</dt><dd><TransactionDetailStatus status={detail.status} /></dd>
-          <dt className="font-medium text-muted">Amount</dt><dd className={`text-[clamp(0.75rem,4vw,1.125rem)] font-semibold [overflow-wrap:anywhere] ${detail.status === 'VOIDED' ? 'text-muted line-through decoration-muted' : 'text-forest'}`}>{formatInrAmount(detail.amount)}</dd>
-          <dt className="font-medium text-muted">Customer</dt><dd className="text-forest [overflow-wrap:anywhere]">{detail.customer?.name ? transliterateName(detail.customer.name, language) : (language === 'hi' ? 'कोई ग्राहक लिंक नहीं' : 'No customer linked')}</dd>
-          <dt className="font-medium text-muted">Date</dt><dd className="text-forest">{formatDate(detail.createdAt)}</dd>
-          <dt className="font-medium text-muted">Description</dt><dd className="text-forest [overflow-wrap:anywhere]">{detail.description || (language === 'hi' ? 'कोई विवरण नहीं' : 'No description provided')}</dd>
-          <dt className="font-medium text-muted">Transaction ID</dt><dd className="break-all font-mono text-xs text-forest">{detail.id}</dd>
+          <dt className="font-medium text-muted">{t('dashboard.type')}</dt><dd className="font-semibold text-forest">{t(detail.type === 'PAYMENT' ? 'transaction.repays' : detail.type === 'CREDIT' ? 'transaction.creditLabel' : detail.type === 'SALE' ? 'transaction.saleLabel' : 'transaction.expenseLabel')}</dd>
+          <dt className="font-medium text-muted">{t('dashboard.status')}</dt><dd><TransactionDetailStatus status={detail.status} /></dd>
+          <dt className="font-medium text-muted">{t('dashboard.amount')}</dt><dd className={`text-[clamp(0.75rem,4vw,1.125rem)] font-semibold [overflow-wrap:anywhere] ${detail.status === 'VOIDED' ? 'text-muted line-through decoration-muted' : 'text-forest'}`}>{formatInrAmount(detail.amount)}</dd>
+          <dt className="font-medium text-muted">{t('dashboard.customer')}</dt><dd className="text-forest [overflow-wrap:anywhere]">{detail.customer?.name || t('dashboard.noCustomerLinked')}</dd>
+          <dt className="font-medium text-muted">{t('dashboard.date')}</dt><dd className="text-forest">{formatDate(detail.createdAt, language)}</dd>
+          <dt className="font-medium text-muted">{t('dashboard.description')}</dt><dd className="text-forest [overflow-wrap:anywhere]">{detail.description || t('dashboard.noDescription')}</dd>
+          <dt className="font-medium text-muted">{t('dashboard.transactionId')}</dt><dd className="break-all font-mono text-xs text-forest">{detail.id}</dd>
         </dl>
-      ) : <PanelError panel="transaction details" retry={load} focusTarget={`${sectionId}-title`} message={state.status === 'error' ? state.message : undefined} />}
+      ) : <PanelError panel={t('dashboard.transactionDetails')} retry={load} focusTarget={`${sectionId}-title`} />}
     </LedgerSection>
   );
 }
@@ -334,6 +334,7 @@ function focusInView(element: HTMLElement | null, spaceBelow = 0) {
 }
 
 function LedgerSection({ id, title, onClose, children }: { id: string; title: string; onClose: () => void; children: ReactNode }) {
+  const { t } = useLanguage();
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => focusInView(heading.current, 112), []);
 
@@ -351,7 +352,7 @@ function LedgerSection({ id, title, onClose, children }: { id: string; title: st
     >
       <div className="flex min-w-0 items-center justify-between gap-3">
         <h4 id={`${id}-title`} ref={heading} tabIndex={-1} className="min-w-0 scroll-mt-2 text-base font-semibold text-forest [overflow-wrap:anywhere]">{title}</h4>
-        <Button type="button" variant="link" size="sm" aria-label={`Close ${title.toLowerCase()}`} onClick={onClose}>Close</Button>
+        <Button type="button" variant="link" size="sm" aria-label={t('common.closeItem', { item: title })} onClick={onClose}>{t('common.close')}</Button>
       </div>
       {children}
     </section>
@@ -359,53 +360,53 @@ function LedgerSection({ id, title, onClose, children }: { id: string; title: st
 }
 
 function CustomerLedgerDetails({ customerId, onClose }: { customerId: string; onClose: () => void }) {
-  const sectionId = `customer-ledger-{customerId}`;
-  const { language } = useLanguage();
+  const sectionId = `customer-ledger-${customerId}`;
+  const { language, t } = useLanguage();
   const { state, load } = useDashboardPanel<CustomerLedger>(`/api/customers/${encodeURIComponent(customerId)}`, normalizeCustomerLedger, true);
   const ledger = state.status === 'success' && state.data.id === customerId ? state.data : null;
 
   return (
-    <LedgerSection id={sectionId} title="Customer ledger" onClose={onClose}>
+    <LedgerSection id={sectionId} title={t('dashboard.customerLedger')} onClose={onClose}>
       {state.status === 'loading' ? (
-          <p role="status" className="min-h-24 text-sm text-muted">Loading customer ledger…</p>
+          <p role="status" className="min-h-24 text-sm text-muted">{t('dashboard.loadingLedger')}</p>
       ) : state.status === 'not-found' ? (
-        <p role="status" className="text-sm text-muted">This customer could not be found.</p>
+        <p role="status" className="text-sm text-muted">{t('dashboard.notFoundCustomer')}</p>
       ) : ledger ? (
         <>
           <div className="space-y-1 [overflow-wrap:anywhere]">
             <p className="text-lg font-semibold text-forest">{ledger.name}</p>
             {ledger.phone && <p className="text-sm text-muted">{ledger.phone}</p>}
-            <p className="text-xs text-muted">Customer ID {ledger.id}</p>
-            <p className="text-sm text-muted">Outstanding balance</p>
+            <p className="text-xs text-muted">{t('ledger.customerId', { id: ledger.id })}</p>
+            <p className="text-sm text-muted">{t('dashboard.outstandingBalance')}</p>
             <strong className="block text-[clamp(0.75rem,4vw,1.125rem)] text-forest [overflow-wrap:anywhere]">{formatInrAmount(ledger.outstandingBalance)}</strong>
           </div>
           {ledger.transactions.length > 0 ? (
             <>
-              <p className="text-xs text-muted">Entries returned by the ledger: {ledger.transactions.length}. Older records may be outside this view.</p>
+              <p className="text-xs text-muted">{t('dashboard.entriesReturned', { count: ledger.transactions.length })}</p>
               <TransactionRows language={language} transactions={ledger.transactions} customerLedger />
             </>
-          ) : <p role="status" className="text-sm text-muted">No transactions for this customer.</p>}
+          ) : <p role="status" className="text-sm text-muted">{t('dashboard.noTransactionsCustomer')}</p>}
         </>
-      ) : <PanelError panel="customer ledger" retry={load} focusTarget={`${sectionId}-title`} message={state.status === 'error' ? state.message : undefined} />}
+      ) : <PanelError panel={t('dashboard.customerLedger')} retry={load} focusTarget={`${sectionId}-title`} />}
     </LedgerSection>
   );
 }
 
-function PanelError({ panel, retry, focusTarget, retained, message }: {
+function PanelError({ panel, retry, focusTarget, retained }: {
   panel: string;
   retry: () => void;
   focusTarget?: string;
   retained?: boolean;
-  message?: string;
 }) {
+  const { t } = useLanguage();
   return (
     <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center text-sm text-muted">
-      <p role="status">Couldn’t load {panel}.{message && ` ${message}`}{retained && ' Showing last loaded information.'}</p>
-      <Button type="button" variant="link" size="sm" aria-label={`Retry ${panel}`} onClick={() => {
+      <p role="status">{t('common.retryPanel', { panel })}{retained && ` ${t('common.showingLastLoaded')}`}</p>
+      <Button type="button" variant="link" size="sm" aria-label={t('common.retryItem', { item: panel })} onClick={() => {
         if (focusTarget) focusInView(document.getElementById(focusTarget));
         retry();
       }} className="underline">
-        Retry
+        {t('dashboard.retry')}
       </Button>
     </div>
   );
@@ -425,10 +426,10 @@ export default function DashboardPage() {
   const [manualCustomerId, setManualCustomerId] = useState('');
   const [manualAmount, setManualAmount] = useState('');
   const [manualDescription, setManualDescription] = useState('');
-  const [manualError, setManualError] = useState('');
+  const [manualError, setManualError] = useState<TranslationKey | ''>('');
   const [manualReview, setManualReview] = useState(false);
   const [voicePhase, setVoicePhase] = useState<'idle' | 'starting' | 'listening' | 'processing' | 'preview' | 'error'>('idle');
-  const [voiceFeedback, setVoiceFeedback] = useState('Tap the microphone and speak naturally in Hindi or Hinglish.');
+  const [voiceFeedback, setVoiceFeedback] = useState<TranslationKey>('dashboard.tapToSpeakHint');
   const [voiceTranscript, setVoiceTranscript] = useState('');
   const [voicePreview, setVoicePreview] = useState<TransactionPreview | null>(null);
   const [previewBusy, setPreviewBusy] = useState(false);
@@ -444,8 +445,8 @@ export default function DashboardPage() {
   const [deleteTarget, setDeleteTarget] = useState<Customer | null>(null);
   const [customerNameInput, setCustomerNameInput] = useState('');
   const [customerPhoneInput, setCustomerPhoneInput] = useState('');
-  const [customerFormError, setCustomerFormError] = useState('');
-  const [customerNotice, setCustomerNotice] = useState('');
+  const [customerFormError, setCustomerFormError] = useState<TranslationKey | ''>('');
+  const [customerNotice, setCustomerNotice] = useState<TranslationKey | ''>('');
   const [customerNoticeError, setCustomerNoticeError] = useState(false);
   const [mutationUncertain, setMutationUncertain] = useState(false);
   const [mutationPending, setMutationPending] = useState(false);
@@ -508,7 +509,7 @@ export default function DashboardPage() {
   const requestVoicePreview = useCallback(async (transcript: string) => {
     if (!selectedBusinessId) {
       setVoicePhase('error');
-      setVoiceFeedback('Select a business before asking for an interpretation.');
+      setVoiceFeedback('dashboard.selectBusinessBeforeInterpretation');
       return;
     }
     previewRequestRef.current?.abort();
@@ -519,7 +520,7 @@ export default function DashboardPage() {
     const timeout = window.setTimeout(() => controller.abort(), 20_000);
     setPreviewBusy(true);
     setVoicePhase('processing');
-    setVoiceFeedback('Checking what you said. Please wait…');
+    setVoiceFeedback('dashboard.checkingSpeech');
     try {
       const result = await apiClient.requestJson('/api/preview', {
         method: 'POST',
@@ -536,13 +537,13 @@ export default function DashboardPage() {
       if (sequence !== previewRequestSequence.current || contextKey !== previewContextRef.current) return;
       if (controller.signal.aborted) {
         setVoicePhase('error');
-        setVoiceFeedback('The interpretation took too long or its request was cancelled. Nothing was confirmed. You can try speaking again.');
+        setVoiceFeedback('dashboard.interpretationTimeout');
       } else if (error instanceof ApiError && (error.kind === 'business-changed' || error.kind === 'session-changed' || error.kind === 'aborted')) {
         setVoicePhase('idle');
-        setVoiceFeedback('The selected business or sign-in session changed. Start again in the current business.');
+        setVoiceFeedback('dashboard.businessOrSessionChanged');
       } else {
         setVoicePhase('error');
-        setVoiceFeedback(error instanceof ApiError ? error.message : error instanceof Error ? error.message : 'The interpretation did not complete. Nothing was confirmed.');
+        setVoiceFeedback('dashboard.interpretationFailed');
       }
     } finally {
       window.clearTimeout(timeout);
@@ -582,13 +583,13 @@ export default function DashboardPage() {
       if (voicePhase === 'listening' && !recognitionStopRequestedRef.current) {
         clearRecognitionStartup();
         recognitionStopRequestedRef.current = true;
-        setVoiceFeedback('Stopping listening…');
+        setVoiceFeedback('dashboard.stoppingListening');
         try {
           activeRecognition.stop();
         } catch {
           releaseRecognition(true);
           setVoicePhase('error');
-          setVoiceFeedback('Speech capture could not stop cleanly. Try again.');
+          setVoiceFeedback('dashboard.stopFailed');
         }
       }
       return;
@@ -598,12 +599,12 @@ export default function DashboardPage() {
     const Constructor = speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition;
     if (!Constructor) {
       setVoicePhase('error');
-      setVoiceFeedback('Speech recognition is not available in this browser. Use a supported browser with microphone access.');
+      setVoiceFeedback('dashboard.speechUnavailable');
       return;
     }
     setVoiceTranscript('');
     setVoicePhase('starting');
-    setVoiceFeedback('Starting microphone… Press Escape to cancel.');
+    setVoiceFeedback('dashboard.startingMicrophoneCancel');
     try {
       const recognition = new Constructor();
       const sequence = ++recognitionSequenceRef.current;
@@ -621,7 +622,7 @@ export default function DashboardPage() {
         if (!isCurrentCapture() || recognitionStartupTimerRef.current === null) return;
         clearRecognitionStartup();
         setVoicePhase('listening');
-        setVoiceFeedback('Listening. Speak one transaction or question.');
+        setVoiceFeedback('dashboard.listeningOne');
       };
       recognition.onresult = event => {
         if (!isCurrentCapture()) return;
@@ -629,7 +630,7 @@ export default function DashboardPage() {
         releaseRecognition();
         if (!transcript) {
           setVoicePhase('error');
-          setVoiceFeedback('No clear speech was captured. Try speaking again.');
+          setVoiceFeedback('dashboard.noClearSpeech');
           return;
         }
         setVoiceTranscript(transcript);
@@ -640,20 +641,20 @@ export default function DashboardPage() {
         releaseRecognition();
         if (event.error === 'aborted') {
           setVoicePhase('idle');
-          setVoiceFeedback('Speech capture stopped. You can try again when ready.');
+          setVoiceFeedback('dashboard.speechStopped');
           return;
         }
-        const message = event.error === 'not-allowed' || event.error === 'service-not-allowed'
-          ? 'Microphone permission was denied. Allow microphone access in your browser settings and try again.'
+        const message: TranslationKey = event.error === 'not-allowed' || event.error === 'service-not-allowed'
+          ? 'dashboard.microphonePermission'
           : event.error === 'audio-capture'
-            ? 'No microphone was available. Check your device and try again.'
+            ? 'dashboard.noMicrophone'
             : event.error === 'network'
-              ? 'Speech recognition could not connect. Check your internet connection and try again.'
+              ? 'dashboard.speechNetwork'
             : event.error === 'no-speech'
-              ? 'No speech was heard. Try again when you are ready.'
+              ? 'dashboard.noSpeech'
               : event.error === 'nomatch'
-                ? 'Speech was heard but not recognized. Try speaking more clearly.'
-                : 'Speech recognition stopped before a transcript was ready. Please try again.';
+                ? 'dashboard.speechNotRecognized'
+                : 'dashboard.captureStopped';
         setVoicePhase('error');
         setVoiceFeedback(message);
       };
@@ -661,19 +662,19 @@ export default function DashboardPage() {
         if (!isCurrentCapture()) return;
         releaseRecognition();
         setVoicePhase('idle');
-        setVoiceFeedback('Listening stopped without a transcript. Try again when you are ready.');
+        setVoiceFeedback('dashboard.stoppedWithoutTranscript');
       };
       recognitionStartupTimerRef.current = window.setTimeout(() => {
         if (!isCurrentCapture() || recognitionStartupTimerRef.current === null) return;
         releaseRecognition(true);
         setVoicePhase('error');
-        setVoiceFeedback('The microphone didn’t start in time. Check microphone permissions and try again.');
+        setVoiceFeedback('dashboard.microphoneTimeout');
       }, SPEECH_STARTUP_TIMEOUT_MS);
       recognition.start();
     } catch {
       releaseRecognition(true);
       setVoicePhase('error');
-      setVoiceFeedback('The microphone could not start. Check browser permission and try again.');
+      setVoiceFeedback('dashboard.microphoneStartFailed');
     }
   };
 
@@ -681,7 +682,7 @@ export default function DashboardPage() {
     setVoicePreview(null);
     setVoiceTranscript('');
     setVoicePhase('idle');
-    setVoiceFeedback('Preview cleared from this screen. The server-held preview remains until its configured expiry; no transaction was recorded.');
+    setVoiceFeedback('dashboard.previewCleared');
   };
 
   const PREVIEW_ACTION_TIMEOUT_MS = 15_000;
@@ -706,14 +707,14 @@ export default function DashboardPage() {
       if (!preview) throw new ApiError('The server returned an invalid preview response.', 'invalid-response');
       applyPreviewResult(preview);
       if (action === 'confirm' && preview.state === 'confirmed') {
-        setVoiceFeedback('Transaction confirmed and recorded in the ledger.');
+        setVoiceFeedback('dashboard.confirmedRecorded');
         void loadDashboard(true);
         void loadCustomers(true);
         void loadTransactions(true);
       }
     } catch (error) {
       setVoicePhase('error');
-      setVoiceFeedback(error instanceof ApiError ? error.message : 'Preview action failed. Nothing was confirmed.');
+      setVoiceFeedback('dashboard.previewActionFailed');
     } finally {
       setPreviewActionBusy(null);
     }
@@ -729,26 +730,26 @@ export default function DashboardPage() {
     const resolution = preview.customerResolution;
     if (preview.intent === 'ADD_CUSTOMER') {
       setVoiceFeedback(resolution?.status === 'created'
-        ? 'Customer created. Review the preview; no transaction was recorded. Add a transaction separately after explicit confirmation.'
-        : 'Customer creation requires your explicit approval. No customer or transaction has been created yet.');
+        ? 'dashboard.customerCreatedReview'
+        : 'dashboard.customerCreationApproval');
       return;
     }
     if (resolution?.status === 'ambiguous') {
-      setVoiceFeedback('Multiple customers match this name. Select the correct customer before confirming any transaction.');
+      setVoiceFeedback('dashboard.multipleCustomerMatches');
       return;
     }
     if (resolution?.status === 'unknown') {
-      setVoiceFeedback('No matching customer was found in this business. You can explicitly create the customer, then confirm the transaction separately.');
+      setVoiceFeedback('dashboard.noMatchingCustomer');
       return;
     }
     const readOnlyIntent = readOnlyPreviewIntents.has(preview.intent);
     setVoiceFeedback(isSupportedPreviewWrite(preview)
-      ? 'Preview is ready. Review the details below and confirm only if everything is correct.'
+      ? 'dashboard.previewReviewConfirm'
       : readOnlyIntent && preview.confidence > 0
-        ? 'This is a read-only question. This preview does not fetch a live balance or transaction history, and nothing was recorded. Use Find customer to view the ledger.'
+        ? 'dashboard.readOnlyNoLiveLookup'
         : readOnlyIntent
-          ? 'The server could not understand this request. No balance or transaction history was fetched, and nothing was recorded. Try speaking again or use Find customer.'
-          : 'The server could not prepare a complete transaction suggestion. Review the missing details below.');
+          ? 'dashboard.requestNotUnderstood'
+          : 'dashboard.incompleteSuggestion');
   };
 
   useEffect(() => {
@@ -757,7 +758,7 @@ export default function DashboardPage() {
     setVoiceTranscript('');
     setPreviewBusy(false);
     setVoicePhase('idle');
-    setVoiceFeedback('Tap the microphone and speak naturally in Hindi or Hinglish.');
+    setVoiceFeedback('dashboard.tapToSpeakHint');
     previewRequestSequence.current += 1;
     previewRequestRef.current?.abort();
     previewRequestRef.current = null;
@@ -860,7 +861,7 @@ export default function DashboardPage() {
     mutationLock.current = false;
     setFinancialOperationStatus('idle');
     setCustomerFormError('');
-    setCustomerNotice('The previous request was not repeated. Check the current customer details before making the same change again.');
+    setCustomerNotice('customer.previousNotRepeated');
     setDeleteTarget(null);
     setCustomerEditor(null);
     restoreCustomerActionFocus();
@@ -894,7 +895,7 @@ export default function DashboardPage() {
         throw new ApiError('The server returned an invalid customer response.', 'invalid-response');
       }
       setFinancialOperationStatus('idle');
-      setCustomerNotice('Customer request completed. The list is updating.');
+      setCustomerNotice('customer.completedUpdating');
       setCustomerNoticeError(false);
       window.clearTimeout(timeout);
       setFinancialOperationStatus('idle');
@@ -909,18 +910,16 @@ export default function DashboardPage() {
         setMutationUncertain(true);
         setMutationPending(false);
         setFinancialOperationStatus('uncertain');
-        const uncertainty = 'We could not confirm the result. The customer change may have completed. Do not repeat it yet; refresh the customer list and check the current details.';
-        setCustomerFormError(uncertainty);
-        setCustomerNotice(uncertainty);
+        setCustomerFormError('customer.mutationUncertain');
+        setCustomerNotice('customer.mutationUncertain');
         setCustomerNoticeError(true);
         return 'uncertain';
       }
       setMutationPending(false);
       mutationLock.current = false;
       setFinancialOperationStatus('idle');
-      const message = error instanceof ApiError ? error.message : 'Could not save customer changes. Check the details and try again.';
-      setCustomerFormError(message);
-      setCustomerNotice(message);
+      setCustomerFormError('customer.saveFailed');
+      setCustomerNotice('customer.saveFailed');
       setCustomerNoticeError(true);
       return 'definite-error';
     } finally {
@@ -932,7 +931,7 @@ export default function DashboardPage() {
     event.preventDefault();
     const name = customerNameInput.trim();
     if (!name) {
-      setCustomerFormError('Enter the customer name.');
+      setCustomerFormError('customer.enterName');
       customerNameField.current?.focus();
       return;
     }
@@ -941,14 +940,14 @@ export default function DashboardPage() {
     if (customerEditor?.mode === 'edit') {
       const current = customers.find(customer => customer.id === customerEditor.customerId);
       if (!current) {
-        setCustomerFormError('This customer is no longer in the list. Refresh the list and try again.');
+        setCustomerFormError('customer.noLongerListed');
         return;
       }
       const updates: { name?: string; phone?: string } = {};
       if (name !== current.name) updates.name = name;
       if (customerPhoneInput !== (current.phone ?? '')) updates.phone = customerPhoneInput;
       if (Object.keys(updates).length === 0) {
-        setCustomerFormError('No changes to save.');
+        setCustomerFormError('customer.noChanges');
         return;
       }
       const outcome = await runCustomerMutation(`/api/customers/${encodeURIComponent(current.id)}`, {
@@ -960,7 +959,7 @@ export default function DashboardPage() {
         closeCustomerForm(false);
         restoreCustomerActionFocus();
         if (selectedCustomerId === current.id) setLedgerRevision(value => value + 1);
-        setCustomerNotice('Customer details updated.');
+        setCustomerNotice('customer.updated');
       }
       return;
     }
@@ -975,7 +974,7 @@ export default function DashboardPage() {
     if (outcome === 'success') {
       closeCustomerForm(false);
       restoreCustomerActionFocus();
-      setCustomerNotice('Customer request completed. The customer list has been refreshed.');
+      setCustomerNotice('customer.completedRefreshed');
     }
   };
 
@@ -985,7 +984,7 @@ export default function DashboardPage() {
     const outcome = await runCustomerMutation(`/api/customers/${encodeURIComponent(target.id)}`, { method: 'DELETE' }, target.id);
     if (outcome === 'success') {
       setDeleteTarget(null);
-      setCustomerNotice(`${target.name} was deleted.`);
+      setCustomerNotice('customer.deletedGeneric');
       setSelectedCustomerId(current => current === target.id ? null : current);
       window.requestAnimationFrame(() => focusInView(addCustomerTrigger.current));
     } else if (outcome === 'definite-error') {
@@ -1022,32 +1021,32 @@ export default function DashboardPage() {
     event.preventDefault();
     setManualError('');
     if (!isValidManualAmount(manualAmount)) {
-      setManualError('Enter a positive rupee amount with up to two decimal places and no more than 12 digits before the decimal.');
+      setManualError('dashboard.enterPositiveAmount');
       return;
     }
     if ((manualType === 'CREDIT' || manualType === 'PAYMENT') && !customers.some(customer => customer.id === manualCustomerId)) {
-      setManualError('Choose a customer for credit or payment.');
+      setManualError('dashboard.chooseCustomerError');
       return;
     }
     setManualReview(true);
   };
 
   const manualCustomer = customers.find(customer => customer.id === manualCustomerId);
-  const manualDirection = manualType === 'CREDIT'
-    ? 'Credit given to a customer'
+  const manualDirectionKey: TranslationKey = manualType === 'CREDIT'
+    ? 'dashboard.creditDirection'
     : manualType === 'PAYMENT'
-      ? 'Payment received from a customer'
+      ? 'dashboard.paymentDirection'
       : manualType === 'SALE'
-        ? 'Sale activity; this does not represent customer debt'
-        : 'Expense activity; this does not represent customer debt';
-  const previewDirection = voicePreview?.type === 'CREDIT'
-    ? 'Suggested direction: add credit to the customer ledger.'
+        ? 'dashboard.saleDirection'
+        : 'dashboard.expenseDirection';
+  const previewDirectionKey: TranslationKey | '' = voicePreview?.type === 'CREDIT'
+    ? 'dashboard.suggestedCredit'
     : voicePreview?.type === 'PAYMENT'
-      ? 'Suggested direction: record a customer repayment.'
+      ? 'dashboard.suggestedPayment'
       : voicePreview?.type === 'SALE'
-        ? 'Suggested direction: record a sale; this is not a customer debt change.'
+        ? 'dashboard.suggestedSale'
         : voicePreview?.type === 'EXPENSE'
-          ? 'Suggested direction: record an expense; this is not a customer debt change.'
+          ? 'dashboard.suggestedExpense'
           : '';
 
   useEffect(() => {
@@ -1056,26 +1055,25 @@ export default function DashboardPage() {
     }
   }, [customerState.data, selectedCustomerId]);
 
-  const transactionPanel = showHistory ? 'transaction history' : 'recent transactions';
   const invalidActiveHistoryDates = showHistory && invalidHistoryDates;
   const transactionContent = (
     <>
-      {showHistory && invalidHistoryDates && <p role="alert" className="rounded-md border border-forest/15 bg-beige-light p-3 text-sm text-forest">The start date must be on or before the end date.</p>}
+      {showHistory && invalidHistoryDates && <p role="alert" className="rounded-md border border-forest/15 bg-beige-light p-3 text-sm text-forest">{t('transaction.invalidDateRange')}</p>}
       {!invalidActiveHistoryDates && (transactionState.status === 'loading' || (transactionState.status === 'success' && showHistory && !historyDataCurrent)) && (
         <p role="status" className={transactions.length ? 'text-sm text-muted' : 'flex min-h-28 items-center justify-center text-sm text-muted'}>
-          {transactions.length ? 'Updating transactions. Showing last loaded information.' : `Loading ${transactionPanel}…`}
+          {transactions.length ? t('common.updatingLastLoaded', { item: t(showHistory ? 'transaction.history' : 'dashboard.recentTransactions') }) : t('common.loadingItem', { item: t(showHistory ? 'transaction.history' : 'dashboard.recentTransactions') })}
         </p>
       )}
       {!invalidActiveHistoryDates && transactionState.status === 'error' && (
         <div className={transactions.length ? undefined : 'flex min-h-28 items-center justify-center'}>
-          <PanelError panel={transactionPanel} retry={loadTransactions} message={transactionState.message} retained={(historyDataCurrent && Boolean(history)) || summaryTransactions.length > 0} focusTarget={showHistory ? 'transaction-history-title' : 'recent-transactions'} />
+          <PanelError panel={t(showHistory ? 'transaction.history' : 'dashboard.recentTransactions')} retry={loadTransactions} retained={(historyDataCurrent && Boolean(history)) || summaryTransactions.length > 0} focusTarget={showHistory ? 'transaction-history-title' : 'recent-transactions'} />
         </div>
       )}
       {showHistory && historyDataCurrent && !invalidActiveHistoryDates && transactionState.status === 'success' && history && (
         <p className="text-xs leading-5 text-muted">
           {history.total !== null && history.total !== undefined
-            ? `Showing ${history.transactions.length} entries on this page; ${history.total} matching transactions across ${history.totalPages ?? 'unknown'} pages.`
-            : `Showing ${history.transactions.length} entries returned by the API. The response does not include history-completeness metadata.`}
+            ? t('transaction.showingPageCount', { shown: String(history.transactions.length), total: String(history.total), pages: String(history.totalPages ?? t('common.unknown')) })
+            : t('transaction.showingReturnedCount', { count: String(history.transactions.length) })}
         </p>
       )}
       {!invalidActiveHistoryDates && (showHistory ? historyDataCurrent ? history?.transactions ?? [] : [] : transactions).length > 0 ? (
@@ -1087,54 +1085,54 @@ export default function DashboardPage() {
       ) : !invalidActiveHistoryDates && transactionState.status === 'success' && (!showHistory || historyDataCurrent) && (
         <div className="flex min-h-[180px] flex-col items-center justify-center py-8 text-center text-muted">
           {!showHistory && <Clock className="mb-2 h-8 w-8 opacity-50" aria-hidden="true" />}
-          <p className="text-sm">{showHistory ? 'No transactions returned.' : 'No recent transactions'}</p>
-          {showHistory && (historyType || historyCustomerId || historyFrom || historyTo) && <p className="mt-1 text-xs">Try changing or resetting the filters.</p>}
+          <p className="text-sm">{t(showHistory ? 'transaction.noReturned' : 'dashboard.noRecent')}</p>
+          {showHistory && (historyType || historyCustomerId || historyFrom || historyTo) && <p className="mt-1 text-xs">{t('transaction.changeFilters')}</p>}
         </div>
       )}
       {showHistory && historyDataCurrent && !invalidActiveHistoryDates && history?.totalPages !== null && history?.totalPages !== undefined && history.totalPages > 1 && (
-        <nav aria-label="Transaction history pages" className="flex flex-wrap items-center justify-between gap-2 border-t border-forest/10 pt-3">
-          <Button type="button" variant="outline" disabled={transactionState.status !== 'success' || historyPage <= 1} onClick={() => setHistoryFiltersState(current => changeTransactionHistoryPage(current, current.page - 1, history.totalPages!))}>Previous</Button>
-          <p role="status" className="text-sm text-muted">Page {historyPage} of {history.totalPages}</p>
-          <Button type="button" variant="outline" disabled={transactionState.status !== 'success' || historyPage >= history.totalPages} onClick={() => setHistoryFiltersState(current => changeTransactionHistoryPage(current, current.page + 1, history.totalPages!))}>Next</Button>
+        <nav aria-label={t('transaction.pages')} className="flex flex-wrap items-center justify-between gap-2 border-t border-forest/10 pt-3">
+          <Button type="button" variant="outline" disabled={transactionState.status !== 'success' || historyPage <= 1} onClick={() => setHistoryFiltersState(current => changeTransactionHistoryPage(current, current.page - 1, history.totalPages!))}>{t('common.previous')}</Button>
+          <p role="status" className="text-sm text-muted">{t('common.pageOf', { page: String(historyPage), total: String(history.totalPages) })}</p>
+          <Button type="button" variant="outline" disabled={transactionState.status !== 'success' || historyPage >= history.totalPages} onClick={() => setHistoryFiltersState(current => changeTransactionHistoryPage(current, current.page + 1, history.totalPages!))}>{t('common.next')}</Button>
         </nav>
       )}
     </>
   );
 
   const historyFilters = showHistory ? (
-    <div className="min-w-0 space-y-3 rounded-[10px] border border-forest/10 bg-beige-light p-3" role="group" aria-label="Transaction filters">
+    <div className="min-w-0 space-y-3 rounded-[10px] border border-forest/10 bg-beige-light p-3" role="group" aria-label={t('transaction.filterLabel')}>
       <div className="grid min-w-0 gap-3 sm:grid-cols-2">
         <div className="min-w-0 space-y-1">
-          <label htmlFor="history-type" className="text-xs font-medium text-forest">Transaction type</label>
+          <label htmlFor="history-type" className="text-xs font-medium text-forest">{t('transaction.type')}</label>
           <select id="history-type" value={historyType} onChange={event => setHistoryFiltersState(current => updateTransactionHistoryFilters(current, { type: event.target.value }))} className="min-h-11 w-full min-w-0 rounded-sm border border-forest/60 bg-white px-3 text-base text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">
-            <option value="">{language === 'hi' ? 'सभी लेन-देन' : 'All transactions'}</option>
-            <option value="CREDIT">Credit</option>
-            <option value="PAYMENT">Payment</option>
-            <option value="SALE">Sale</option>
-            <option value="EXPENSE">Expense</option>
+            <option value="">{t('transaction.allTransactions')}</option>
+            <option value="CREDIT">{t('transaction.credit')}</option>
+            <option value="PAYMENT">{t('transaction.payment')}</option>
+            <option value="SALE">{t('transaction.sale')}</option>
+            <option value="EXPENSE">{t('transaction.expense')}</option>
           </select>
         </div>
         <div className="min-w-0 space-y-1">
-          <label htmlFor="history-customer" className="text-xs font-medium text-forest">Customer</label>
+          <label htmlFor="history-customer" className="text-xs font-medium text-forest">{t('transaction.customer')}</label>
           <select id="history-customer" value={historyCustomerId} onChange={event => setHistoryFiltersState(current => updateTransactionHistoryFilters(current, { customerId: event.target.value }))} className="min-h-11 w-full min-w-0 rounded-sm border border-forest/60 bg-white px-3 text-base text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">
-            <option value="">{language === 'hi' ? 'सभी ग्राहक' : 'All customers'}</option>
+            <option value="">{t('transaction.allCustomers')}</option>
             {customers.map(customer => <option key={customer.id} value={customer.id}>{customer.name} · {customer.id}</option>)}
           </select>
         </div>
         <div className="min-w-0 space-y-1">
-          <label htmlFor="history-from" className="text-xs font-medium text-forest">From date</label>
+          <label htmlFor="history-from" className="text-xs font-medium text-forest">{t('transaction.fromDate')}</label>
           <input id="history-from" type="date" max={historyTo || undefined} value={historyFrom} onChange={event => setHistoryFiltersState(current => updateTransactionHistoryFilters(current, { from: event.target.value }))} className="min-h-11 w-full min-w-0 rounded-sm border border-forest/60 bg-white px-3 text-base text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest" />
         </div>
         <div className="min-w-0 space-y-1">
-          <label htmlFor="history-to" className="text-xs font-medium text-forest">To date</label>
+          <label htmlFor="history-to" className="text-xs font-medium text-forest">{t('transaction.toDate')}</label>
           <input id="history-to" type="date" min={historyFrom || undefined} value={historyTo} onChange={event => setHistoryFiltersState(current => updateTransactionHistoryFilters(current, { to: event.target.value }))} className="min-h-11 w-full min-w-0 rounded-sm border border-forest/60 bg-white px-3 text-base text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest" />
         </div>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-forest/10 pt-2">
-        <p className="text-xs text-muted">{historyType || historyCustomerId || historyFrom || historyTo ? 'Filters are applied to the returned transaction history.' : 'No filters applied.'}</p>
+        <p className="text-xs text-muted">{t(historyType || historyCustomerId || historyFrom || historyTo ? 'transaction.filtersApplied' : 'transaction.noFiltersApplied')}</p>
         <Button type="button" variant="link" size="sm" className="px-0 underline" disabled={!historyType && !historyCustomerId && !historyFrom && !historyTo} onClick={() => {
             setHistoryFiltersState(current => updateTransactionHistoryFilters(current, { type: '', customerId: '', from: '', to: '' }));
-        }}>Reset filters</Button>
+        }}>{t('transaction.resetFilters')}</Button>
       </div>
     </div>
   ) : null;
@@ -1143,7 +1141,7 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
       <header className="flex min-w-0 flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 flex-col items-start gap-2">
           <p className="mb-1 text-xs font-semibold uppercase tracking-[0.16em] text-muted">{t('dashboard.dailyLedger')}</p>
-          <h1 className="text-[clamp(1.75rem,4vw,2.25rem)] font-bold leading-tight tracking-tight text-forest">{selectedBusiness?.businessName || summary?.businessName || 'Dashboard'}</h1>
+          <h1 className="text-[clamp(1.75rem,4vw,2.25rem)] font-bold leading-tight tracking-tight text-forest">{selectedBusiness?.businessName || summary?.businessName || t('nav.dashboard')}</h1>
           <p className="text-sm leading-6 text-muted">{t('dashboard.subtitle')}</p>
         </div>
       </header>
@@ -1162,12 +1160,12 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                   event.stopPropagation();
                   releaseRecognition(true);
                   setVoicePhase('idle');
-                  setVoiceFeedback(t('dashboard.micCancelled'));
+                  setVoiceFeedback('dashboard.micCancelled');
                 }}
                 disabled={previewBusy || Boolean(voicePreview)}
                 aria-pressed={voicePhase === 'listening'}
                 aria-describedby="voice-feedback"
-                aria-label={voicePhase === 'listening' ? 'Stop listening' : voicePhase === 'starting' ? 'Starting microphone…' : 'Start voice recording'}
+                aria-label={voicePhase === 'listening' ? t('dashboard.stopListening') : voicePhase === 'starting' ? t('dashboard.startingMic') : t('dashboard.startRecording')}
                 className={`voice-mic-button ${voicePhase === 'listening' ? 'is-listening' : ''} ${voicePhase === 'processing' ? 'is-processing' : ''} ${voicePhase === 'preview' ? 'has-preview' : ''} ${voicePhase === 'error' ? 'has-error' : ''} ${voicePhase === 'starting' ? 'is-starting' : ''}`}
               >
                 <span className="mic-motion flex h-full w-full items-center justify-center">
@@ -1182,16 +1180,16 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
               {voicePhase === 'listening' && (
                 <div className="voice-status-listening">
                   <VoiceWaveform animate={true} className="h-6 w-full max-w-xs sm:max-w-sm" />
-                  <p className="mt-2 text-sm text-forest">Listening… speak now</p>
+                  <p className="mt-2 text-sm text-forest">{t('dashboard.listening')}</p>
                 </div>
               )}
               {voicePhase === 'starting' && (
-                <p className="text-sm text-muted">Starting microphone…</p>
+                <p className="text-sm text-muted">{t('dashboard.startingMic')}</p>
               )}
               {voicePhase === 'processing' && (
                 <div className="voice-status-processing">
                   <div className="voice-spinner" aria-hidden="true" />
-                  <p className="text-sm text-forest">Processing your speech…</p>
+                  <p className="text-sm text-forest">{t('dashboard.processing')}</p>
                   <Button
                     type="button"
                     variant="outline"
@@ -1203,20 +1201,20 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                       }
                       setPreviewBusy(false);
                       setVoicePhase('idle');
-                      setVoiceFeedback(t('dashboard.voiceCancelled'));
+                      setVoiceFeedback('dashboard.voiceCancelled');
                     }}
                     className="mt-2 min-h-0 px-3 py-1.5 text-xs"
-                    aria-label="Cancel interpretation"
+                    aria-label={t('dashboard.cancelInterpretation')}
                   >
-                    Cancel
+                    {t('dashboard.cancel')}
                   </Button>
                 </div>
               )}
               {voicePhase === 'preview' && (
-                <p className="text-sm text-purple">Preview ready — review below</p>
+                <p className="text-sm text-purple">{t('dashboard.previewReady')}</p>
               )}
               {voicePhase === 'error' && (
-                <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-full px-4 py-1.5">{voiceFeedback}</p>
+                <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-full px-4 py-1.5">{t(voiceFeedback)}</p>
               )}
               {voicePhase === 'idle' && !voiceTranscript && !voicePreview && (
                 <p className="text-sm text-muted">{t('dashboard.tapToSpeak')}</p>
@@ -1228,7 +1226,7 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
             {voicePhase === 'idle' && !voiceTranscript && !voicePreview ? (
               <p className="text-muted">{t('dashboard.subtitle')}</p>
             ) : (
-              <p>{voiceFeedback}</p>
+              <p>{t(voiceFeedback)}</p>
             )}
           </div>
 
@@ -1242,19 +1240,19 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
             <ul className="mt-2 grid gap-2 sm:grid-cols-2" role="list">
               <li className="flex min-h-11 items-center gap-2 rounded-[8px] border border-forest/10 bg-white px-3 py-2 text-sm leading-5 text-forest">
                 <Mic className="h-4 w-4 shrink-0 text-purple" aria-hidden="true" />
-                "Rahul ko 500 rupaye udhaar diye"
+                {t('dashboard.example1')}
               </li>
               <li className="flex min-h-11 items-center gap-2 rounded-[8px] border border-forest/10 bg-white px-3 py-2 text-sm leading-5 text-forest">
                 <Mic className="h-4 w-4 shrink-0 text-purple" aria-hidden="true" />
-                "Amit se 200 rupaye mile"
+                {t('dashboard.example2')}
               </li>
               <li className="flex min-h-11 items-center gap-2 rounded-[8px] border border-forest/10 bg-white px-3 py-2 text-sm leading-5 text-forest">
                 <Mic className="h-4 w-4 shrink-0 text-purple" aria-hidden="true" />
-                "Suman ka 300 rupaye baaki hai"
+                {t('dashboard.example3')}
               </li>
               <li className="flex min-h-11 items-center gap-2 rounded-[8px] border border-forest/10 bg-white px-3 py-2 text-sm leading-5 text-forest">
                 <Mic className="h-4 w-4 shrink-0 text-purple" aria-hidden="true" />
-                "Rajesh ne 1000 rupaye wapas kiye"
+                {t('dashboard.example4')}
               </li>
             </ul>
           </div>
@@ -1267,7 +1265,7 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
               </div>
               <Button type="button" variant="outline" size="sm" disabled={previewActionBusy !== null} onClick={clearVoicePreview}>
                 <X className="h-4 w-4 mr-1" aria-hidden="true" />
-                Clear
+                {t('dashboard.clear')}
               </Button>
             </div>
 
@@ -1277,11 +1275,8 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                   <>
                     <dt className="font-medium text-forest">{t('dashboard.type')}</dt>
                     <dd className="flex items-center gap-2">
-                      <span className="inline-flex items-center justify-center rounded-full bg-purple/20 px-2.5 py-0.5 text-xs font-semibold text-purple">
-                        {voicePreview.type}
-                      </span>
                       <span className="text-forest capitalize">
-                        {voicePreview.type === 'CREDIT' ? 'Credit given' : voicePreview.type === 'PAYMENT' ? 'Payment received' : voicePreview.type === 'SALE' ? 'Sale recorded' : 'Expense recorded'}
+                        {t(voicePreview.type === 'CREDIT' ? 'dashboard.creditGiven' : voicePreview.type === 'PAYMENT' ? 'dashboard.paymentReceived' : voicePreview.type === 'SALE' ? 'dashboard.saleRecorded' : 'dashboard.expenseRecorded')}
                       </span>
                     </dd>
                   </>
@@ -1291,7 +1286,7 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                     <dt className="font-medium text-forest">{t('dashboard.customer')}</dt>
                     <dd className="break-words text-forest">
                       {voicePreview.customerName}
-                      {voicePreview.customerId && <span className="text-xs text-muted ml-2">(ID: {voicePreview.customerId.slice(0, 8)}…)</span>}
+                      {voicePreview.customerId && <span className="text-xs text-muted ml-2">{t('common.id')}: {voicePreview.customerId.slice(0, 8)}…</span>}
                     </dd>
                   </>
                 )}
@@ -1309,12 +1304,13 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                     <dd className="break-words text-forest">{voicePreview.description}</dd>
                   </>
                 )}
-                <dt className="font-medium text-forest">Parser confidence</dt>
+                {previewDirectionKey && <p className="text-xs text-muted sm:col-span-2">{t(previewDirectionKey)}</p>}
+                <dt className="font-medium text-forest">{t('dashboard.parserConfidence')}</dt>
                 <dd className="text-forest">{Math.round(voicePreview.confidence * 100)}%</dd>
-                <dt className="font-medium text-forest">Preview ID</dt>
+                <dt className="font-medium text-forest">{t('dashboard.previewId')}</dt>
                 <dd className="break-all font-mono text-xs text-forest">{voicePreview.id}</dd>
-                <dt className="font-medium text-forest">Prepared</dt>
-                <dd className="text-forest">{formatDate(voicePreview.createdAt)}</dd>
+                <dt className="font-medium text-forest">{t('dashboard.prepared')}</dt>
+                <dd className="text-forest">{formatDate(voicePreview.createdAt, language)}</dd>
               </dl>
             </div>
 
@@ -1324,7 +1320,7 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                   <div className="rounded-lg border border-forest/10 bg-beige-light p-3 text-sm text-forest" role="status">
                     <p className="font-medium flex items-center gap-2">
                       <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-forest/10 text-forest" aria-hidden="true">✓</span>
-                      Customer matched: <strong>{voicePreview.customerResolution.customerName}</strong>
+                      {t('dashboard.customerMatched')} <strong>{voicePreview.customerResolution.customerName}</strong>
                       {voicePreview.customerResolution.customerId && <span className="text-xs text-muted">(ID: {voicePreview.customerResolution.customerId.slice(0, 8)}…)</span>}
                     </p>
                   </div>
@@ -1333,7 +1329,7 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                   <div role="alert" className="rounded-lg border border-forest/15 bg-beige-light p-4 text-sm text-forest">
                     <p className="font-medium flex items-center gap-2">
                       <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-purple/20 text-purple" aria-hidden="true">!</span>
-                      Multiple customers match this name. Please select the correct one:
+                      {t('dashboard.ambiguousCustomer')}
                     </p>
                     <div className="mt-3 flex flex-wrap gap-2">
                       {voicePreview.customerResolution.candidates.map((candidate) => (
@@ -1349,43 +1345,43 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                         </Button>
                       ))}
                     </div>
-                    <p className="mt-2 text-xs text-muted">Selecting a customer will update the preview. You can then review and confirm.</p>
+                    <p className="mt-2 text-xs text-muted">{t('dashboard.selectingUpdatesPreview')}</p>
                   </div>
                 )}
                 {voicePreview.customerResolution.status === 'unknown' && (
                   <div role="alert" className="rounded-lg border border-forest/15 bg-beige-light p-4 text-sm text-forest">
                     <p className="font-medium flex items-center gap-2">
                       <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-red-100 text-red-700" aria-hidden="true">✕</span>
-                      No matching customer found for <strong>"{voicePreview.customerResolution.requestedName ?? voicePreview.customerName}"</strong>
+                      {t('dashboard.noCustomerFoundFor', { name: voicePreview.customerResolution.requestedName ?? voicePreview.customerName ?? '' })}
                     </p>
-                    <p className="mt-2">Create this customer only if you explicitly approve. Customer creation does not record a transaction.</p>
+                    <p className="mt-2">{t('dashboard.explicitCreateOnly')}</p>
                     <div className="mt-3">
                       <Button
                         type="button"
                         disabled={previewActionBusy !== null || !voicePreview.customerResolution.requestedName}
                         onClick={() => void runPreviewAction('create', { name: voicePreview.customerResolution?.requestedName ?? voicePreview.customerName })}
                       >
-                        {previewActionBusy === 'create' ? 'Creating customer…' : 'Create customer'}
+                        {previewActionBusy === 'create' ? t('dashboard.creatingCustomer') : t('dashboard.createCustomer')}
                       </Button>
                     </div>
-                    <p className="mt-2 text-xs text-muted">After creation, the preview will update. You can then review and confirm the transaction separately.</p>
+                    <p className="mt-2 text-xs text-muted">{t('dashboard.afterCreateReview')}</p>
                   </div>
                 )}
                 {voicePreview.customerResolution.status === 'created' && (
                   <div className="rounded-lg border border-forest/10 bg-beige-light p-3 text-sm text-forest" role="status">
                     <p className="font-medium flex items-center gap-2">
                       <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-purple/20 text-purple" aria-hidden="true">✓</span>
-                      Customer created: <strong>{voicePreview.customerResolution.customerName}</strong>
+                      {t('dashboard.customerCreated')} <strong>{voicePreview.customerResolution.customerName}</strong>
                       {voicePreview.customerResolution.customerId && <span className="text-xs text-muted">(ID: {voicePreview.customerResolution.customerId.slice(0, 8)}…)</span>}
                     </p>
-                    <p className="mt-1 text-xs text-muted">Review the updated preview and confirm the transaction if correct.</p>
+                    <p className="mt-1 text-xs text-muted">{t('dashboard.reviewUpdatedPreview')}</p>
                   </div>
                 )}
                 {voicePreview.customerResolution.status === 'not_required' && (
                   <div className="rounded-lg border border-forest/10 bg-beige-light p-3 text-sm text-forest" role="status">
                     <p className="font-medium flex items-center gap-2">
                       <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-forest/10 text-forest" aria-hidden="true">ℹ</span>
-                      No customer needed for this transaction type.
+                      {t('dashboard.noCustomerNeeded')}
                     </p>
                   </div>
                 )}
@@ -1396,14 +1392,10 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
               <div role="alert" className="rounded-lg border border-forest/15 bg-beige-light p-4 text-sm text-forest">
                 <p className="font-medium flex items-center gap-2">
                   <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-red-100 text-red-700" aria-hidden="true">!</span>
-                  Missing information:
+                  {t('dashboard.missingInformation')}
                 </p>
-                <ul className="mt-2 list-inside list-disc space-y-1">
-                  {voicePreview.missingFields.map((field, index) => (
-                    <li key={`${field}-${index}`} className="break-words">{field}</li>
-                  ))}
-                </ul>
-                <p className="mt-2 text-xs text-muted">Try speaking again with the missing details, or use manual entry.</p>
+                <p className="mt-2">{t('dashboard.missingInformationDetails')}</p>
+                <p className="mt-2 text-xs text-muted">{t('dashboard.trySpeakingAgain')}</p>
               </div>
             )}
 
@@ -1411,14 +1403,14 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
               <div className="rounded-lg border border-forest/10 bg-beige-light p-4 text-sm text-forest" role="status">
                 <p className="font-medium flex items-center gap-2">
                   <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-forest/10 text-forest" aria-hidden="true">ℹ</span>
-                  Read-only request
+                  {t('dashboard.readOnlyRequest')}
                 </p>
                 <p className="mt-1">
                   {voicePreview.confidence > 0
-                    ? 'This is a balance or history query. No live ledger lookup was performed, and nothing was recorded.'
-                    : 'The server could not understand this request. No balance or transaction history was fetched.'}
+                    ? t('dashboard.readOnlyDetails')
+                    : t('dashboard.unrecognizedRequest')}
                 </p>
-                <p className="mt-2 text-xs text-muted">Use "Find customer" to view the ledger, or try speaking again.</p>
+                <p className="mt-2 text-xs text-muted">{t('dashboard.useFindCustomer')}</p>
               </div>
             )}
 
@@ -1426,9 +1418,9 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
               <div className="rounded-lg border border-forest/15 bg-beige-light p-4 text-sm text-forest" role="alert">
                 <p className="font-medium flex items-center gap-2">
                   <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-purple/20 text-purple" aria-hidden="true">⚠</span>
-                  Ready to confirm
+                  {t('dashboard.readyToConfirm')}
                 </p>
-                <p className="mt-1">Review the details above carefully. Confirming will record this financial transaction in the ledger.</p>
+                <p className="mt-1">{t('dashboard.confirmWarning')}</p>
               </div>
             )}
 
@@ -1444,10 +1436,10 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                   {previewActionBusy === 'confirm' ? (
                     <>
                       <span className="mr-2 flex h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" />
-                      Confirming…
+                      {t('dashboard.confirming')}
                     </>
                   ) : (
-                    'Confirm transaction'
+                    t('dashboard.confirmTransaction')
                   )}
                 </Button>
               )}
@@ -1460,7 +1452,7 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                 className="flex-1 min-w-0 sm:min-w-[140px]"
               >
                 <X className="h-4 w-4 mr-1" aria-hidden="true" />
-                Cancel
+                {t('dashboard.cancel')}
               </Button>
             </div>
 
@@ -1468,7 +1460,7 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
               <div className="rounded-lg border border-forest/10 bg-green-50 p-4 text-sm text-green-800" role="status">
                 <p className="font-medium flex items-center gap-2">
                   <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-green-100 text-green-700" aria-hidden="true">✓</span>
-                  Transaction confirmed and recorded.
+                  {t('dashboard.transactionRecorded')}
                 </p>
                 {voicePreview.customerId && (
                   <div className="mt-3 flex flex-wrap gap-2">
@@ -1477,14 +1469,14 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                       className="inline-flex items-center gap-1.5 text-sm font-medium text-forest underline underline-offset-2 hover:text-forest-dark"
                     >
                       <span aria-hidden="true">→</span>
-                      View customer ledger
+                      {t('dashboard.viewCustomerLedger')}
                     </Link>
                     <Button type="button" variant="outline" size="sm" onClick={clearVoicePreview}>
-                      Continue
+                      {t('dashboard.continue')}
                     </Button>
                   </div>
                 )}
-                <p className="mt-2 text-xs text-green-700">The dashboard and customer list have been updated with the new transaction.</p>
+                <p className="mt-2 text-xs text-green-700">{t('dashboard.dashboardUpdated')}</p>
               </div>
             )}
           </section>}
@@ -1492,10 +1484,10 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
       </ScrollReveal>
 
 <section id="financial-summary" tabIndex={-1} aria-labelledby="dashboard-summary-heading">
-        <h2 id="dashboard-summary-heading" className="sr-only">Dashboard summary</h2>
+        <h2 id="dashboard-summary-heading" className="sr-only">{t('dashboard.summaryHeading')}</h2>
         {summaryState.status === 'error' && (
           <div className="mb-2">
-            <PanelError panel="dashboard summary" retry={loadDashboard} focusTarget="financial-summary" retained={Boolean(summary)} message={summaryState.message} />
+            <PanelError panel={t('dashboard.summary')} retry={loadDashboard} focusTarget="financial-summary" retained={Boolean(summary)} />
           </div>
         )}
         <ScrollReveal className="grid grid-cols-1 gap-3 min-[375px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
@@ -1533,8 +1525,8 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                 <List className="h-5 w-5 text-purple" aria-hidden="true" />
               </div>
               <div className="min-w-0">
-                <h3 className="text-base font-semibold text-forest">Quick actions</h3>
-                <p className="mt-0.5 text-xs leading-5 text-muted">Open a detailed ledger or customer view</p>
+                <h3 className="text-base font-semibold text-forest">{t('dashboard.quickActions')}</h3>
+                <p className="mt-0.5 text-xs leading-5 text-muted">{t('dashboard.openDetailed')}</p>
               </div>
             </div>
             <div className="grid grid-cols-1 gap-2 min-[375px]:grid-cols-2 sm:flex sm:flex-wrap">
@@ -1543,14 +1535,14 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                 className="inline-flex items-center gap-1.5 min-h-11 px-4 rounded-lg border border-forest/20 bg-white text-sm font-medium text-forest hover:bg-beige-light hover:border-forest/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest transition-colors"
               >
                 <List className="h-4 w-4" aria-hidden="true" />
-                View all transactions
+                {t('dashboard.viewAllTransactions')}
               </Link>
               <Link
                 href="/customers"
                 className="inline-flex items-center gap-1.5 min-h-11 px-4 rounded-lg border border-forest/20 bg-white text-sm font-medium text-forest hover:bg-beige-light hover:border-forest/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest transition-colors"
               >
                 <Users className="h-4 w-4" aria-hidden="true" />
-                Manage customers
+                {t('dashboard.manageCustomers')}
               </Link>
             </div>
           </div>
@@ -1558,7 +1550,7 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
 
         {summaryState.status === 'loading' && (
           <p role="status" className={summary ? 'mt-2 text-center text-sm text-muted' : 'sr-only'}>
-            {summary ? 'Updating dashboard summary. Showing last loaded amounts.' : 'Loading dashboard summary…'}
+            {summary ? t('dashboard.updatingSummary') : t('dashboard.loadingSummaryFallback')}
           </p>
         )}
       </section>
@@ -1568,20 +1560,20 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
           <CardHeader className="flex-row items-center justify-between gap-3 px-0 pt-0">
             <CardTitle id="customers" tabIndex={-1} className="text-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest">{t('nav.customers')}</CardTitle>
             <Button ref={addCustomerTrigger} type="button" size="sm" className="shrink-0" disabled={mutationPending || mutationUncertain || financialOperationStatus !== 'idle'} onClick={openCreateCustomer}>
-              Add customer
+              {t('customer.add')}
             </Button>
           </CardHeader>
           <CardContent className="px-0 pb-0">
             <div className="space-y-3">
-              {customerNotice && !mutationUncertain && !(customerEditor && customerFormError) && <p role={customerNoticeError ? 'alert' : 'status'} className="rounded-md border border-forest/10 bg-beige-light p-3 text-sm text-forest">{customerNotice}</p>}
+              {customerNotice && !mutationUncertain && !(customerEditor && customerFormError) && <p role={customerNoticeError ? 'alert' : 'status'} className="rounded-md border border-forest/10 bg-beige-light p-3 text-sm text-forest">{t(customerNotice)}</p>}
               {mutationUncertain && (
                 <div ref={uncertainPanel} tabIndex={-1} className="space-y-3 rounded-md border border-forest/20 bg-beige-light p-3 text-sm text-forest focus-visible:outline-2 focus-visible:outline-forest" role="group" aria-labelledby="customer-mutation-warning">
-                  <p id="customer-mutation-warning">{customerNotice}</p>
+                  <p id="customer-mutation-warning">{t(customerNotice || 'customer.mutationUncertain')}</p>
                   <div className="flex flex-wrap gap-2">
-                    <Button type="button" variant="outline" disabled={mutationPending} onClick={() => { void loadCustomers(); }}>Refresh customer list</Button>
-                    <Button type="button" variant="outline" onClick={acknowledgeUncertainMutation}>I understand; allow switching</Button>
+                    <Button type="button" variant="outline" disabled={mutationPending} onClick={() => { void loadCustomers(); }}>{t('customer.refreshList')}</Button>
+                    <Button type="button" variant="outline" onClick={acknowledgeUncertainMutation}>{t('customer.acknowledge')}</Button>
                   </div>
-                  <p className="text-xs">Acknowledging does not confirm whether the change completed. It only unlocks navigation; do not repeat the original request until you have checked the customer details.</p>
+                  <p className="text-xs">{t('customer.acknowledgeWarning')}</p>
                 </div>
               )}
               {customerEditor && (
@@ -1597,23 +1589,23 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                   }}
                 >
                   <div>
-                    <h3 id="customer-form-title" className="font-semibold text-forest">{customerEditor.mode === 'create' ? 'Add customer' : 'Edit customer'}</h3>
+                    <h3 id="customer-form-title" className="font-semibold text-forest">{t(customerEditor.mode === 'create' ? 'customer.addTitle' : 'customer.editTitle')}</h3>
                     {customerEditor.mode === 'edit' && (() => {
                       const customer = customers.find(item => item.id === customerEditor.customerId);
-                      return customer ? <p className="mt-1 text-xs text-muted">Editing {customer.name} · Customer ID {customer.id}</p> : null;
+                      return customer ? <p className="mt-1 text-xs text-muted">{t('customer.editing', { name: customer.name, id: customer.id })}</p> : null;
                     })()}
                   </div>
                   <div className="space-y-1">
-                    <label htmlFor="customer-name-input" className="text-sm font-medium text-forest">Customer name <span aria-hidden="true">*</span></label>
+                    <label htmlFor="customer-name-input" className="text-sm font-medium text-forest">{t('customer.name')} <span aria-hidden="true">*</span></label>
                     <input ref={customerNameField} id="customer-name-input" name="name" required autoComplete="off" value={customerNameInput} onChange={event => setCustomerNameInput(event.target.value)} aria-describedby={mutationUncertain ? 'customer-mutation-warning' : customerFormError ? 'customer-form-error' : undefined} className="min-h-11 w-full rounded-sm border border-forest/60 bg-white px-3 py-2 text-base text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest" />
                   </div>
                   <div className="space-y-1">
-                    <label htmlFor="customer-phone-input" className="text-sm font-medium text-forest">Phone number <span className="font-normal text-muted">(optional)</span></label>
+                    <label htmlFor="customer-phone-input" className="text-sm font-medium text-forest">{t('customer.phone')} <span className="font-normal text-muted">{t('customer.optional')}</span></label>
                     <input id="customer-phone-input" name="phone" type="tel" autoComplete="off" value={customerPhoneInput} onChange={event => setCustomerPhoneInput(event.target.value)} aria-describedby={mutationUncertain ? 'customer-mutation-warning' : customerFormError ? 'customer-form-error' : undefined} className="min-h-11 w-full rounded-sm border border-forest/60 bg-white px-3 py-2 text-base text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest" />
                   </div>
-                  {customerFormError && !mutationUncertain && <p id="customer-form-error" role="alert" className="text-sm text-forest-dark">{customerFormError}</p>}
+                  {customerFormError && !mutationUncertain && <p id="customer-form-error" role="alert" className="text-sm text-forest-dark">{t(customerFormError)}</p>}
                   <div className="flex flex-wrap gap-2">
-                    <Button type="submit" disabled={mutationPending || mutationUncertain || financialOperationStatus !== 'idle'}>{mutationPending ? 'Saving…' : customerEditor.mode === 'create' ? 'Save customer' : 'Save changes'}</Button>
+                    <Button type="submit" disabled={mutationPending || mutationUncertain || financialOperationStatus !== 'idle'}>{mutationPending ? t('customer.saving') : t(customerEditor.mode === 'create' ? 'customer.save' : 'customer.saveChanges')}</Button>
                     <Button type="button" variant="outline" disabled={mutationPending} onClick={() => closeCustomerForm()}>{t('dashboard.cancel')}</Button>
                   </div>
                 </form>
@@ -1627,19 +1619,19 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                   restoreCustomerActionFocus();
                 }}>
                   <div>
-                    <h3 id="delete-customer-title" className="font-semibold">Delete this customer?</h3>
-                    <p id="delete-customer-identity" className="mt-1 break-words text-sm">{deleteTarget.name}{deleteTarget.phone ? ` · ${deleteTarget.phone}` : ''}<span className="block text-xs">Customer ID {deleteTarget.id}</span></p>
+                    <h3 id="delete-customer-title" className="font-semibold">{t('customer.deleteConfirm')}</h3>
+                    <p id="delete-customer-identity" className="mt-1 break-words text-sm">{deleteTarget.name}{deleteTarget.phone ? ` · ${deleteTarget.phone}` : ''}<span className="block text-xs">{t('customer.duplicateId', { id: deleteTarget.id })}</span></p>
                   </div>
-                  <p id="delete-customer-warning" className="text-sm">This removes the customer from the active list. Existing transaction history is retained, but the customer ledger may no longer be available. Check the balance before continuing.</p>
+                  <p id="delete-customer-warning" className="text-sm">{t('customer.deleteWarning')}</p>
                   <div className="flex flex-wrap gap-2">
-                    <Button type="button" variant="destructive" disabled={mutationPending || mutationUncertain || financialOperationStatus !== 'idle'} onClick={() => { void deleteCustomer(); }}>{mutationPending ? 'Deleting…' : 'Delete customer'}</Button>
-                    <Button ref={deleteCancelButton} type="button" variant="outline" disabled={mutationPending} onClick={() => { setDeleteTarget(null); restoreCustomerActionFocus(); }}>Cancel</Button>
+                    <Button type="button" variant="destructive" disabled={mutationPending || mutationUncertain || financialOperationStatus !== 'idle'} onClick={() => { void deleteCustomer(); }}>{mutationPending ? t('customer.deleting') : t('customer.deleteAction')}</Button>
+                    <Button ref={deleteCancelButton} type="button" variant="outline" disabled={mutationPending} onClick={() => { setDeleteTarget(null); restoreCustomerActionFocus(); }}>{t('customer.cancel')}</Button>
                   </div>
                 </section>
               )}
               {customers.length > 0 && (
                 <div className="space-y-1">
-                  <label htmlFor="customer-search" className="text-sm font-medium text-forest">Search customers</label>
+                  <label htmlFor="customer-search" className="text-sm font-medium text-forest">{t('customer.search')}</label>
                   <div className="relative">
                     <input
                       ref={searchInput}
@@ -1647,7 +1639,7 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                       type="search"
                       value={customerSearch}
                       autoComplete="off"
-                      placeholder="Name or phone number"
+                      placeholder={t('customer.searchNameOrPhone')}
                       onChange={event => updateSearch(event.target.value)}
                       onKeyDown={event => {
                         if (event.key !== 'Escape' || !customerSearch) return;
@@ -1657,20 +1649,20 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                       className="block min-h-11 w-full rounded-sm border border-forest/60 bg-white py-2 pl-3 pr-16 text-base text-forest placeholder:text-muted focus:border-forest focus:outline-2 focus:outline-offset-2 focus:outline-forest [&::-webkit-search-cancel-button]:hidden"
                     />
                     {customerSearch && (
-                      <Button type="button" variant="link" size="sm" aria-label="Clear search" onClick={clearSearch} className="absolute inset-y-0 right-0">
-                        Clear
+                      <Button type="button" variant="link" size="sm" aria-label={t('customer.clearSearch')} onClick={clearSearch} className="absolute inset-y-0 right-0">
+                        {t('common.clear')}
                       </Button>
                     )}
                   </div>
                 </div>
               )}
-              {customerState.status === 'loading' && customers.length > 0 && <p role="status" className="text-sm text-muted">Updating customers. Showing last loaded information.</p>}
-              {customerState.status === 'error' && customers.length > 0 && <PanelError panel="customers" retry={loadCustomers} focusTarget="customers" message={customerState.message} retained />}
+              {customerState.status === 'loading' && customers.length > 0 && <p role="status" className="text-sm text-muted">{t('common.updatingLastLoaded', { item: t('nav.customers') })}</p>}
+              {customerState.status === 'error' && customers.length > 0 && <PanelError panel={t('nav.customers')} retry={loadCustomers} focusTarget="customers" retained />}
               {customerState.status === 'loading' && !customers.length ? (
                 <p role="status" className="flex min-h-28 items-center justify-center text-sm text-muted">{t('dashboard.loadingCustomers')}</p>
               ) : customerState.status === 'error' && !customers.length ? (
                 <div className="flex min-h-28 items-center justify-center">
-                  <PanelError panel="customers" retry={loadCustomers} focusTarget="customers" message={customerState.message} />
+                  <PanelError panel={t('nav.customers')} retry={loadCustomers} focusTarget="customers" />
                 </div>
               ) : filteredCustomers.length > 0 ? (
                 filteredCustomers.map(customer => {
@@ -1683,16 +1675,16 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0 break-words">
                             <p className="text-sm font-semibold leading-5 text-forest">{customer.name}</p>
-                            <p className="mt-0.5 text-xs leading-5 text-muted [overflow-wrap:anywhere]">{customer.phone || 'No phone saved'}</p>
-                            {duplicate && <p className="text-xs text-muted [overflow-wrap:anywhere]">Customer ID {customer.id}</p>}
+                            <p className="mt-0.5 text-xs leading-5 text-muted [overflow-wrap:anywhere]">{customer.phone || t('customer.noPhone')}</p>
+                            {duplicate && <p className="text-xs text-muted [overflow-wrap:anywhere]">{t('customer.duplicateId', { id: customer.id })}</p>}
                           </div>
                           <span className="shrink-0 whitespace-nowrap rounded-full bg-purple/10 px-2.5 py-0.5 text-xs font-semibold text-forest">
-                            {customer.transactionCount} txns
+                            {t('customer.transactionCount', { count: String(customer.transactionCount) })}
                           </span>
                         </div>
                         <div className="mt-3 flex flex-wrap items-baseline gap-x-1">
                           <span className={`min-w-0 max-w-full font-bold text-forest [overflow-wrap:anywhere] ${outstanding.length > 12 ? 'text-[clamp(0.75rem,3.5vw,1.125rem)]' : 'text-lg'}`}>{outstanding}</span>
-                          <span className="text-xs text-muted">outstanding</span>
+                          <span className="text-xs text-muted">{t('customer.outstanding')}</span>
                         </div>
                         <div className="mt-3 flex items-center justify-between gap-2 border-t border-forest/10 pt-2">
                           <Button
@@ -1700,7 +1692,7 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                           variant="outline"
                           size="sm"
                           className="min-w-0 sm:min-w-[105px]"
-                          aria-label={`View ledger for ${customer.name}${customer.phone ? `, ${customer.phone}` : ''}${duplicate ? `, customer ID ${customer.id}` : ''}`}
+                          aria-label={t('customer.viewLedgerFor', { name: customer.name, phone: customer.phone ?? '', id: duplicate ? customer.id : '' })}
                           aria-expanded={isOpen}
                           aria-controls={isOpen ? `customer-ledger-${customer.id}` : undefined}
                           onClick={event => {
@@ -1712,11 +1704,11 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                             }
                           }}
                         >
-                          View ledger
+                          {t('customer.viewLedger')}
                         </Button>
                           <div className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1">
-                            <Button type="button" variant="link" size="sm" className="px-0 underline" aria-label={`Edit ${customer.name}${duplicate ? `, customer ID ${customer.id}` : ''}`} disabled={mutationPending || mutationUncertain || financialOperationStatus !== 'idle'} onClick={event => openEditCustomer(customer, event.currentTarget)}>Edit</Button>
-                            <Button type="button" variant="link" size="sm" className="px-0 underline" aria-label={`Delete ${customer.name}${customer.phone ? `, ${customer.phone}` : ''}, customer ID ${customer.id}`} disabled={mutationPending || mutationUncertain || financialOperationStatus !== 'idle'} onClick={event => openDeleteConfirmation(customer, event.currentTarget)}>Delete</Button>
+                            <Button type="button" variant="link" size="sm" className="px-0 underline" aria-label={t('customer.editAccessible', { name: customer.name, id: duplicate ? `, ${t('customer.duplicateId', { id: customer.id })}` : '' })} disabled={mutationPending || mutationUncertain || financialOperationStatus !== 'idle'} onClick={event => openEditCustomer(customer, event.currentTarget)}>{t('common.edit')}</Button>
+                            <Button type="button" variant="link" size="sm" className="px-0 underline" aria-label={t('customer.deleteAccessible', { name: customer.name, phone: customer.phone ? ` · ${customer.phone}` : '', id: customer.id })} disabled={mutationPending || mutationUncertain || financialOperationStatus !== 'idle'} onClick={event => openDeleteConfirmation(customer, event.currentTarget)}>{t('common.delete')}</Button>
                           </div>
                         </div>
                       </div>
@@ -1725,11 +1717,11 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                   );
                 })
               ) : customers.length > 0 ? (
-                <p role="status" className="min-h-28 py-4 text-sm text-muted">No customers match that name or phone number. Try a different name or number.</p>
+                <p role="status" className="min-h-28 py-4 text-sm text-muted">{t('customer.noMatches')}</p>
               ) : (
                 <div className="flex flex-col items-center justify-center py-8 text-muted">
                   <Users className="h-8 w-8 opacity-50 mb-2" />
-                  <p className="text-sm">No customers yet</p>
+                  <p className="text-sm">{t('customer.noCustomers')}</p>
                 </div>
               )}
             </div>
@@ -1744,15 +1736,15 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                 <Link
                   href="/transactions"
                   className="inline-flex items-center gap-1 text-xs font-medium text-forest underline underline-offset-2 hover:text-forest-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest shrink-0"
-                  aria-label="View all transactions"
+                  aria-label={t('dashboard.viewAllTransactions')}
                 >
                   <ArrowRight className="h-3 w-3" aria-hidden="true" />
-                  View all
+                  {t('dashboard.viewAll')}
                 </Link>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <Button ref={manualEntryTrigger} type="button" variant="link" size="sm" className="px-0 underline shrink-0" aria-expanded={manualEntryOpen} aria-controls={manualEntryOpen ? 'manual-entry' : undefined} onClick={() => manualEntryOpen ? cancelManualEntry() : startManualEntry()}>
-                  {manualEntryOpen ? 'Close' : 'Manual entry'}
+                  {manualEntryOpen ? t('dashboard.close') : t('dashboard.manualEntry')}
                 </Button>
                 <Button
                   ref={historyTrigger}
@@ -1764,7 +1756,7 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                   aria-controls={showHistory ? 'transaction-history' : undefined}
                   onClick={event => showHistory ? closeHistory() : openHistory(event.currentTarget)}
                 >
-                  {showHistory ? 'Hide' : 'History'}
+                  {showHistory ? t('transaction.hideFilters') : t('transaction.history')}
                 </Button>
               </div>
             </div>
@@ -1781,68 +1773,68 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                   {!manualReview ? (
                     <form onSubmit={openManualReview} className="space-y-2.5">
                       <div>
-                        <h3 id="manual-entry-title" className="font-semibold text-forest">Prepare a manual entry</h3>
-                        <p className="mt-0.5 text-xs leading-5 text-muted">This form prepares a review. It does not directly record or submit a financial transaction.</p>
+                        <h3 id="manual-entry-title" className="font-semibold text-forest">{t('dashboard.prepareManualEntry')}</h3>
+                        <p className="mt-0.5 text-xs leading-5 text-muted">{t('dashboard.manualEntryReviewOnly')}</p>
                       </div>
                       <div className="grid min-w-0 grid-cols-1 gap-2.5 sm:grid-cols-2">
                       <div className="min-w-0 space-y-0.5">
-                        <label htmlFor="manual-transaction-type" className="text-sm font-medium text-forest">Transaction type</label>
+                        <label htmlFor="manual-transaction-type" className="text-sm font-medium text-forest">{t('dashboard.transactionType')}</label>
                         <select ref={manualTypeField} id="manual-transaction-type" value={manualType} onChange={event => { setManualType(event.target.value as typeof manualType); setManualError(''); }} className="min-h-10 w-full min-w-0 rounded-sm border border-forest/60 bg-white px-3 text-sm text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">
-                          <option value="CREDIT">Credit</option>
-                          <option value="PAYMENT">Payment</option>
-                          <option value="SALE">Sale</option>
-                          <option value="EXPENSE">Expense</option>
+                          <option value="CREDIT">{t('transaction.credit')}</option>
+                          <option value="PAYMENT">{t('transaction.payment')}</option>
+                          <option value="SALE">{t('transaction.sale')}</option>
+                          <option value="EXPENSE">{t('transaction.expense')}</option>
                         </select>
                       </div>
                       <div className="min-w-0 space-y-0.5">
-                        <label htmlFor="manual-customer" className="text-sm font-medium text-forest">Customer {manualType === 'CREDIT' || manualType === 'PAYMENT' ? <span aria-hidden="true">*</span> : <span className="font-normal text-muted">(optional)</span>}</label>
+                        <label htmlFor="manual-customer" className="text-sm font-medium text-forest">{t('dashboard.customerRequired')} {manualType === 'CREDIT' || manualType === 'PAYMENT' ? <span aria-hidden="true">*</span> : <span className="font-normal text-muted">{t('dashboard.optional')}</span>}</label>
                         <select id="manual-customer" value={manualCustomerId} onChange={event => { setManualCustomerId(event.target.value); setManualError(''); }} disabled={customerState.status !== 'success' || customers.length === 0} className="min-h-10 w-full min-w-0 rounded-sm border border-forest/60 bg-white px-3 text-sm text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest disabled:opacity-60">
-                          <option value="">{customerState.status === 'loading' ? 'Loading customers…' : customers.length ? 'Select a customer' : 'No customers available'}</option>
+                          <option value="">{customerState.status === 'loading' ? t('dashboard.loadingCustomers') : customers.length ? t('dashboard.chooseCustomer') : t('dashboard.noCustomersAvailable')}</option>
                           {customers.map(customer => <option key={customer.id} value={customer.id}>{customer.name} · {customer.id}</option>)}
                         </select>
                       </div>
                       <div className="min-w-0 space-y-0.5">
-                        <label htmlFor="manual-amount" className="text-sm font-medium text-forest">Amount (₹)</label>
+                        <label htmlFor="manual-amount" className="text-sm font-medium text-forest">{t('dashboard.amountRupees')}</label>
                         <input id="manual-amount" type="text" inputMode="decimal" autoComplete="off" value={manualAmount} onChange={event => { setManualAmount(event.target.value); setManualError(''); }} aria-describedby="manual-amount-guidance" className="min-h-10 w-full min-w-0 rounded-sm border border-forest/60 bg-white px-3 text-sm text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest" />
-                        <p id="manual-amount-guidance" className="text-xs text-muted">Positive amount; up to two decimal places. No rounding is applied in this review.</p>
+                        <p id="manual-amount-guidance" className="text-xs text-muted">{t('dashboard.amountReviewHint')}</p>
                       </div>
                       <div className="min-w-0 space-y-0.5 sm:col-span-2">
-                        <label htmlFor="manual-description" className="text-sm font-medium text-forest">Description <span className="font-normal text-muted">(optional)</span></label>
+                        <label htmlFor="manual-description" className="text-sm font-medium text-forest">{t('dashboard.manualDescription')} <span className="font-normal text-muted">{t('dashboard.optional')}</span></label>
                         <textarea id="manual-description" rows={1} value={manualDescription} onChange={event => setManualDescription(event.target.value)} className="w-full min-w-0 resize-y rounded-sm border border-forest/60 bg-white px-3 py-1.5 text-sm text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest" />
                       </div>
                       </div>
-                      {manualError && <p role="alert" className="text-sm text-forest-dark">{manualError}</p>}
+                      {manualError && <p role="alert" className="text-sm text-forest-dark">{t(manualError)}</p>}
                       <div className="flex flex-wrap gap-2">
-                        <Button type="submit" size="sm">Review details</Button>
-                        <Button type="button" variant="outline" size="sm" onClick={cancelManualEntry}>Cancel draft</Button>
+                        <Button type="submit" size="sm">{t('dashboard.reviewDetails')}</Button>
+                        <Button type="button" variant="outline" size="sm" onClick={cancelManualEntry}>{t('dashboard.cancelDraft')}</Button>
                       </div>
                     </form>
                   ) : (
                     <div className="space-y-3">
                       <div>
-                        <h3 ref={manualReviewHeading} id="manual-entry-review-title" tabIndex={-1} className="font-semibold text-forest focus-visible:outline-2 focus-visible:outline-forest">Review entry</h3>
-                        <p className="mt-1 text-sm text-muted">{manualDirection}</p>
+                        <h3 ref={manualReviewHeading} id="manual-entry-review-title" tabIndex={-1} className="font-semibold text-forest focus-visible:outline-2 focus-visible:outline-forest">{t('dashboard.reviewEntry')}</h3>
+                        <p className="mt-1 text-sm text-muted">{t(manualDirectionKey)}</p>
                       </div>
                       <dl className="grid gap-2 text-sm sm:grid-cols-[auto_1fr]">
-                        <dt className="font-medium text-muted">Type</dt><dd className="text-forest">{manualType}</dd>
-                        {manualCustomer && <><dt className="font-medium text-muted">Customer</dt><dd className="break-words text-forest">{manualCustomer.name} · {manualCustomer.id}</dd></>}
-                        <dt className="font-medium text-muted">Amount</dt><dd className="text-[clamp(0.75rem,4vw,1.125rem)] font-semibold text-forest [overflow-wrap:anywhere]">{formatInrAmount(manualAmount)}</dd>
-                        <dt className="font-medium text-muted">Description</dt><dd className="break-words text-forest">{manualDescription.trim() || 'No description'}</dd>
+                        <dt className="font-medium text-muted">{t('dashboard.type')}</dt><dd className="text-forest">{t(manualType === 'CREDIT' ? 'transaction.credit' : manualType === 'PAYMENT' ? 'transaction.payment' : manualType === 'SALE' ? 'transaction.sale' : 'transaction.expense')}</dd>
+                        {manualCustomer && <><dt className="font-medium text-muted">{t('dashboard.customer')}</dt><dd className="break-words text-forest">{manualCustomer.name} · {manualCustomer.id}</dd></>}
+                        <dt className="font-medium text-muted">{t('dashboard.amount')}</dt><dd className="text-[clamp(0.75rem,4vw,1.125rem)] font-semibold text-forest [overflow-wrap:anywhere]">{formatInrAmount(manualAmount)}</dd>
+                        <dt className="font-medium text-muted">{t('dashboard.description')}</dt><dd className="break-words text-forest">{manualDescription.trim() || t('common.noDescription')}</dd>
                       </dl>
-                      <p role="status" className="rounded-md border border-forest/15 bg-white p-3 text-sm text-forest">Review only — nothing has been sent or recorded. The available preview API accepts a transcript, not these structured fields, so manual submission is unavailable.</p>
+                      <p role="status" className="rounded-md border border-forest/15 bg-white p-3 text-sm text-forest">{t('dashboard.manualReviewOnly')}</p>
                       <div className="flex flex-wrap gap-2">
-                        <Button type="button" variant="outline" onClick={() => setManualReview(false)}>Back to entry</Button>
-                        <Button type="button" variant="link" className="px-0 underline" onClick={cancelManualEntry}>Close draft</Button>
+                        <Button type="button" variant="outline" onClick={() => setManualReview(false)}>{t('dashboard.backToEntry')}</Button>
+                        <Button type="button" variant="link" className="px-0 underline" onClick={cancelManualEntry}>{t('dashboard.closeDraft')}</Button>
                       </div>
                     </div>
                   )}
                 </section>
               )}
               {showHistory ? (
-                <LedgerSection id="transaction-history" title="Transaction history" onClose={closeHistory}>
+                <LedgerSection id="transaction-history" title={t('dashboard.transactionHistory')} onClose={closeHistory}>
                   {historyFilters}
                   {transactionContent}
-                  <a href="#voice-input" className="inline-flex min-h-11 items-center text-sm font-medium text-forest underline underline-offset-4">Back to voice</a>
+                  <a href="#voice-input" className="inline-flex min-h-11 items-center text-sm font-medium text-forest underline underline-offset-4">{t('dashboard.backToVoice')}</a>
                 </LedgerSection>
               ) : transactionContent}
             </div>

@@ -10,6 +10,8 @@ import { ScrollReveal } from '@/components/ui/scroll-reveal';
 import { useAuth } from '@/components/auth/auth-provider';
 import { apiClient, ApiError } from '@/lib/api-client';
 import { formatInrAmount, readInrAmount } from '@/lib/inr';
+import { formatDisplayDate } from '@/lib/i18n/display';
+import { useLanguage } from '@/lib/i18n/language';
 import { normalizeTransactionList, type NormalizedTransaction } from '@/lib/transaction-contract';
 import { buildTransactionHistoryPath } from '@/lib/transaction-contract';
 
@@ -49,14 +51,15 @@ type PanelState<T> =
   | { status: 'not-found'; data?: never }
   | { status: 'success'; data: T };
 
-function panelErrorMessage(error: unknown) {
+function panelErrorMessage(error: unknown, t: ReturnType<typeof useLanguage>['t']) {
   if (!(error instanceof ApiError)) return undefined;
-  if (error.kind === 'timeout' || error.kind === 'network') return error.message;
-  if (error.status === 429) return 'Too many requests. Please wait before retrying.';
-  if (error.status && error.status >= 500) return 'HisabNaki is temporarily unavailable. Please try again later.';
+  if (error.kind === 'timeout' || error.kind === 'network') return t('common.networkError');
+  if (error.status === 429) return t('common.tooManyRequests');
+  if (error.status && error.status >= 500) return t('common.temporarilyUnavailable');
 }
 
 function useDashboardPanel<T>(path: string, normalize: (data: unknown) => T | null, handleNotFound = false) {
+  const { t } = useLanguage();
   const [state, setState] = useState<PanelState<T>>({ status: 'loading' });
   const request = useRef<AbortController | null>(null);
   const active = useRef(false);
@@ -88,13 +91,13 @@ function useDashboardPanel<T>(path: string, normalize: (data: unknown) => T | nu
         return false;
       }
       if (request.current === controller) {
-        setState(previous => ({ status: 'error', data: previous.data, message: panelErrorMessage(error) }));
+        setState(previous => ({ status: 'error', data: previous.data, message: panelErrorMessage(error, t) }));
       }
       return false;
     } finally {
       if (request.current === controller) request.current = null;
     }
-  }, [handleNotFound, normalize, path]);
+  }, [handleNotFound, normalize, path, t]);
 
   useEffect(() => {
     active.current = true;
@@ -109,12 +112,13 @@ function useDashboardPanel<T>(path: string, normalize: (data: unknown) => T | nu
   return { state, load };
 }
 
-function PanelError({ panel, retry, message }: { panel: string; retry: () => void; message?: string }) {
+function PanelError({ panel, retry }: { panel: string; retry: () => void }) {
+  const { t } = useLanguage();
   return (
     <div className="flex flex-col items-center justify-center gap-2 text-center text-sm text-muted py-8">
-      <p role="status">Couldn't load {panel}.{message && ` ${message}`}</p>
+      <p role="status">{t('customer.couldNotLoad', { panel })}</p>
       <Button type="button" variant="link" size="sm" onClick={retry} className="underline">
-        Retry
+        {t('common.retry')}
       </Button>
     </div>
   );
@@ -124,11 +128,7 @@ function TransactionRows({ transactions, customerLedger = false }: {
   transactions: Transaction[];
   customerLedger?: boolean;
 }) {
-  const formatDate = (value: string) =>
-    new Date(value).toLocaleString('en-IN', {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-    });
+  const { language, t } = useLanguage();
 
   return (
     <ul className="space-y-3" role="list">
@@ -136,13 +136,13 @@ function TransactionRows({ transactions, customerLedger = false }: {
         <li key={transaction.id} className="flex flex-col items-stretch justify-between gap-2 rounded-lg border border-forest/10 p-3 sm:flex-row sm:items-center">
           <div className="min-w-0 break-words">
             {customerLedger ? (
-              <p className="text-sm font-semibold text-forest">{transaction.description || 'Transaction'}</p>
+              <p className="text-sm font-semibold text-forest">{transaction.description || t('common.transaction')}</p>
             ) : (
-              <p className="text-sm font-semibold text-forest">{transaction.customer?.name || 'General'}</p>
+              <p className="text-sm font-semibold text-forest">{transaction.customer?.name || t('common.general')}</p>
             )}
             <p className="text-xs text-muted">
-              {!customerLedger && `${transaction.description || 'Transaction'} • `}
-              {formatDate(transaction.createdAt)}
+              {!customerLedger && `${transaction.description || t('common.transaction')} • `}
+              {formatDisplayDate(transaction.createdAt, language)}
             </p>
           </div>
           <div className="max-w-full shrink-0 text-left sm:max-w-[50%] sm:text-right">
@@ -152,7 +152,9 @@ function TransactionRows({ transactions, customerLedger = false }: {
             <p className={`mt-0.5 inline-block max-w-full rounded-full px-2 text-xs font-medium ${
               transaction.status === 'VOIDED' ? 'bg-beige-light text-muted' : transaction.type === 'PAYMENT' ? 'bg-purple/10 text-forest' : transaction.type === 'CREDIT' ? 'bg-beige text-forest' : 'text-muted'
             }`}>
-              {transaction.status === 'VOIDED' ? `Voided ${transaction.type === 'PAYMENT' ? 'repayment' : transaction.type.toLowerCase()}` : transaction.type === 'PAYMENT' ? 'Repayment' : transaction.type === 'CREDIT' ? 'Credit' : transaction.type}
+              {transaction.status === 'VOIDED'
+                ? t('transaction.voidedType', { type: t(transaction.type === 'PAYMENT' ? 'transaction.repays' : transaction.type === 'CREDIT' ? 'transaction.creditLabel' : transaction.type === 'SALE' ? 'transaction.saleLabel' : 'transaction.expenseLabel') })
+                : t(transaction.type === 'PAYMENT' ? 'transaction.repays' : transaction.type === 'CREDIT' ? 'transaction.creditLabel' : transaction.type === 'SALE' ? 'transaction.saleLabel' : 'transaction.expenseLabel')}
             </p>
           </div>
         </li>
@@ -162,6 +164,7 @@ function TransactionRows({ transactions, customerLedger = false }: {
 }
 
 function LedgerSection({ id, title, onClose, children }: { id: string; title: string; onClose: () => void; children: ReactNode }) {
+  const { t } = useLanguage();
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => focusInView(heading.current, 112), []);
 
@@ -179,7 +182,7 @@ function LedgerSection({ id, title, onClose, children }: { id: string; title: st
     >
       <div className="flex flex-wrap items-center justify-between gap-x-3">
         <h4 id={`${id}-title`} ref={heading} tabIndex={-1} className="scroll-mt-2 text-base font-semibold text-forest [overflow-wrap:anywhere]">{title}</h4>
-        <Button type="button" variant="link" size="sm" aria-label={`Close ${title.toLowerCase()}`} onClick={onClose}>Close</Button>
+        <Button type="button" variant="link" size="sm" aria-label={t('common.closeItem', { item: title })} onClick={onClose}>{t('common.close')}</Button>
       </div>
       {children}
     </section>
@@ -200,6 +203,7 @@ export default function CustomerDetailPage() {
   const params = useParams();
   const router = useRouter();
   const { selectedBusiness } = useAuth();
+  const { t } = useLanguage();
   const customerId = params.id as string;
   const { state, load } = useDashboardPanel<CustomerLedger>(`/api/customers/${encodeURIComponent(customerId)}`, normalizeCustomerLedger, true);
   const ledger = state.status === 'success' && state.data.id === customerId ? state.data : null;
@@ -217,18 +221,18 @@ export default function CustomerDetailPage() {
           <Link
             href={backHref}
             className="inline-flex min-h-11 max-w-full shrink-0 items-center gap-2 text-sm font-medium text-forest underline underline-offset-4 hover:text-forest-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
-            aria-label="Back to customers"
+            aria-label={t('common.backToCustomers')}
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            Back to customers
+            {t('common.backToCustomers')}
           </Link>
-          <h1 className="min-w-0 break-words text-[clamp(1.5rem,4vw,2rem)] font-bold leading-tight tracking-tight text-forest">{ledger?.name || 'Customer'}</h1>
+          <h1 className="min-w-0 break-words text-[clamp(1.5rem,4vw,2rem)] font-bold leading-tight tracking-tight text-forest">{ledger?.name || t('transaction.customer')}</h1>
         </div>
 
         <ScrollReveal className="grid min-w-0 grid-cols-1 gap-3 min-[375px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-5">
           <Card>
             <CardHeader className="items-center justify-between space-y-0 px-2 pb-2 text-center sm:px-4">
-              <h3 className="flex min-h-10 items-center text-sm font-medium tracking-tight text-muted">Outstanding balance</h3>
+              <h3 className="flex min-h-10 items-center text-sm font-medium tracking-tight text-muted">{t('ledger.outstanding')}</h3>
               <div className="h-9 w-9 rounded-md flex items-center justify-center text-forest bg-beige"><CreditCard className="h-5 w-5" /></div>
             </CardHeader>
             <CardContent className="px-1 text-center">
@@ -247,7 +251,7 @@ export default function CustomerDetailPage() {
           </Card>
           <Card>
             <CardHeader className="items-center justify-between space-y-0 px-2 pb-2 text-center sm:px-4">
-              <h3 className="flex min-h-10 items-center text-sm font-medium tracking-tight text-muted">Total transactions</h3>
+              <h3 className="flex min-h-10 items-center text-sm font-medium tracking-tight text-muted">{t('ledger.totalTransactions')}</h3>
               <div className="h-9 w-9 rounded-md flex items-center justify-center text-purple bg-purple/5"><TrendingUp className="h-5 w-5" /></div>
             </CardHeader>
             <CardContent className="px-1 text-center">
@@ -273,8 +277,8 @@ export default function CustomerDetailPage() {
                 <List className="h-5 w-5 text-purple" aria-hidden="true" />
               </div>
               <div>
-                <h3 className="text-lg font-semibold text-forest">Quick actions</h3>
-                <p className="text-xs text-muted">Navigate to detailed views</p>
+                <h3 className="text-lg font-semibold text-forest">{t('ledger.quickActions')}</h3>
+                <p className="text-xs text-muted">{t('ledger.navigateDetailed')}</p>
               </div>
             </div>
             <Link
@@ -282,7 +286,7 @@ export default function CustomerDetailPage() {
               className="inline-flex items-center gap-1.5 min-h-11 px-4 rounded-lg border border-forest/20 bg-white text-sm font-medium text-forest hover:bg-beige-light hover:border-forest/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest transition-colors"
             >
               <Filter className="h-4 w-4" aria-hidden="true" />
-              View all transactions
+              {t('transaction.viewAll')}
             </Link>
           </div>
         </ScrollReveal>
@@ -290,40 +294,40 @@ export default function CustomerDetailPage() {
         <ScrollReveal delay={0.1} className="rounded-lg border border-forest/10 bg-white p-5 shadow-soft">
           <CardHeader className="px-0 pt-0">
             <div className="flex flex-wrap items-center justify-between gap-x-3">
-              <CardTitle tabIndex={-1} className="text-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest">Transaction history</CardTitle>
+              <CardTitle tabIndex={-1} className="text-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest">{t('ledger.history')}</CardTitle>
               <Link
                 href={transactionsHref}
                 className="inline-flex items-center gap-1 text-xs font-medium text-forest underline underline-offset-2 hover:text-forest-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
-                aria-label="View all transactions for this customer"
+                aria-label={t('ledger.viewAllTransactions')}
               >
                 <ArrowRight className="h-3 w-3" aria-hidden="true" />
-                View all
+                {t('ledger.viewAll')}
               </Link>
             </div>
           </CardHeader>
           <CardContent className="px-0 pb-0">
             {state.status === 'loading' ? (
-              <p role="status" className="flex min-h-28 items-center justify-center text-sm text-muted">Loading transaction history…</p>
+              <p role="status" className="flex min-h-28 items-center justify-center text-sm text-muted">{t('ledger.loadingHistory')}</p>
             ) : state.status === 'not-found' ? (
-              <p role="status" className="flex min-h-28 items-center justify-center text-sm text-muted">This customer could not be found.</p>
+              <p role="status" className="flex min-h-28 items-center justify-center text-sm text-muted">{t('dashboard.notFoundCustomer')}</p>
             ) : state.status === 'error' ? (
-              <PanelError panel="customer ledger" retry={load} message={state.message} />
+              <PanelError panel={t('ledger.title')} retry={load} />
             ) : ledger ? (
               <>
                 <div className="space-y-1 [overflow-wrap:anywhere] mb-4">
                   <p className="text-lg font-semibold text-forest">{ledger.name}</p>
                   {ledger.phone && <p className="text-sm text-muted">{ledger.phone}</p>}
-                  <p className="text-xs text-muted">Customer ID {ledger.id}</p>
-                  <p className="text-sm text-muted">Outstanding balance</p>
+                  <p className="text-xs text-muted">{t('ledger.customerId', { id: ledger.id })}</p>
+                  <p className="text-sm text-muted">{t('ledger.outstanding')}</p>
                   <strong className="block text-[clamp(0.75rem,4vw,1.125rem)] text-forest [overflow-wrap:anywhere]">{formatInrAmount(ledger.outstandingBalance)}</strong>
                 </div>
                 {ledger.transactions.length > 0 ? (
                   <>
-                    <p className="text-xs text-muted">Entries returned by the ledger: {ledger.transactions.length}. Older records may be outside this view.</p>
+                    <p className="text-xs text-muted">{t('ledger.entriesReturned', { count: ledger.transactions.length })}</p>
                     <TransactionRows transactions={ledger.transactions} customerLedger />
                   </>
                 ) : (
-                  <p role="status" className="text-sm text-muted">No transactions for this customer.</p>
+                  <p role="status" className="text-sm text-muted">{t('ledger.noTransactions')}</p>
                 )}
               </>
             ) : null}

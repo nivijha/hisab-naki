@@ -7,36 +7,38 @@ import { Mic } from 'lucide-react';
 import { ApiError } from '@/lib/api-client';
 import { PENDING_SIGNUP_PHONE_KEY, VERIFIED_SIGNUP_KEY, resendSignupCode, verifySignupCode } from '@/lib/signup-api';
 import { Button } from '@/components/ui/button';
+import { useLanguage, type TranslationKey } from '@/lib/i18n/language';
 
 const RESEND_COOLDOWN_MS = 60_000;
 const RESEND_COOLDOWN_KEY = 'hisabnaki:signup:resend-after';
 
-function verificationMessage(error: unknown) {
-  if (!(error instanceof ApiError)) return 'We could not verify this code. Try again.';
-  if (error.status === 400) return 'This code is incorrect, expired, or out of attempts. Request a new code and try again.';
-  if (error.status === 429) return 'Too many verification attempts. Please wait before trying again.';
-  if (error.status === 503) return 'Phone verification is temporarily unavailable. You can request another code when service returns.';
+function verificationMessage(error: unknown): TranslationKey {
+  if (!(error instanceof ApiError)) return 'verify.couldNotVerify';
+  if (error.status === 400) return 'verify.incorrectCode';
+  if (error.status === 429) return 'verify.tooManyAttempts';
+  if (error.status === 503) return 'verify.unavailable';
   if ((error.status !== undefined && error.status >= 500)
     || error.kind === 'network' || error.kind === 'timeout' || error.kind === 'aborted' || error.kind === 'invalid-response') {
-    return 'We could not confirm whether verification completed. Your account may already be verified. Try signing in; if sign-in does not work, return here and request a new code.';
+    return 'verify.uncertain';
   }
-  return error.message;
+  return 'verify.couldNotVerify';
 }
 
 export default function SignupVerificationPage() {
   const router = useRouter();
+  const { t } = useLanguage();
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [resending, setResending] = useState(false);
-  const [feedback, setFeedback] = useState('');
+  const [feedback, setFeedback] = useState<TranslationKey | ''>('');
   const [isError, setIsError] = useState(false);
   const [invalidField, setInvalidField] = useState('');
   const [resendCooldownSeconds, setResendCooldownSeconds] = useState(0);
   const submitLock = useRef(false);
   const resendLock = useRef(false);
 
-  const showFieldError = (id: string, message: string) => {
+  const showFieldError = (id: string, message: TranslationKey) => {
     setInvalidField(id);
     setIsError(true);
     setFeedback(message);
@@ -79,8 +81,8 @@ export default function SignupVerificationPage() {
     const normalizedPhone = phone.trim();
     const normalizedCode = code.trim();
     if (!normalizedPhone || !/^\d{6}$/.test(normalizedCode)) {
-      if (!normalizedPhone) showFieldError('verify-phone', 'Enter the phone number used for signup.');
-      else showFieldError('verify-code', 'Enter the 6-digit verification code.');
+      if (!normalizedPhone) showFieldError('verify-phone', 'verify.enterSignupPhone');
+      else showFieldError('verify-code', 'verify.enterCode');
       return;
     }
     submitLock.current = true;
@@ -109,7 +111,7 @@ export default function SignupVerificationPage() {
     if (resendLock.current || submitLock.current || resendCooldownSeconds > 0) return;
     const normalizedPhone = phone.trim();
     if (!normalizedPhone) {
-      showFieldError('verify-phone', 'Enter the phone number used for signup first.');
+      showFieldError('verify-phone', 'verify.enterPhoneFirst');
       return;
     }
     resendLock.current = true;
@@ -118,12 +120,12 @@ export default function SignupVerificationPage() {
     setFeedback('');
     setIsError(false);
     try {
-      const message = await resendSignupCode(normalizedPhone, AbortSignal.timeout(20_000));
+      await resendSignupCode(normalizedPhone, AbortSignal.timeout(20_000));
       beginResendCooldown();
       try {
         window.sessionStorage.setItem(PENDING_SIGNUP_PHONE_KEY, normalizedPhone);
       } catch { /* The server rate limit remains authoritative if storage is unavailable. */ }
-      setFeedback(message);
+      setFeedback('verify.codeSent');
     } catch (error) {
       setIsError(true);
       const uncertainDelivery = error instanceof ApiError
@@ -131,12 +133,12 @@ export default function SignupVerificationPage() {
           || (error.status !== undefined && error.status >= 500 && error.status !== 503));
       if (uncertainDelivery) beginResendCooldown();
       setFeedback(error instanceof ApiError && error.status === 429
-        ? 'Too many code requests. Please wait before requesting another.'
+        ? 'verify.tooManyRequests'
         : uncertainDelivery
-          ? 'We could not confirm whether a new code was sent. Wait a minute before requesting another code.'
+          ? 'verify.deliveryUncertain'
           : error instanceof ApiError && error.status === 503
-            ? 'Phone verification is temporarily unavailable. Try again later.'
-            : error instanceof ApiError ? error.message : 'Could not request a new code. Please try again.');
+            ? 'verify.tryLater'
+            : 'verify.requestFailed');
     } finally {
       resendLock.current = false;
       setResending(false);
@@ -146,38 +148,38 @@ export default function SignupVerificationPage() {
   return (
     <main className="min-h-screen bg-beige px-5 py-10 text-forest sm:grid sm:place-items-center sm:py-12">
       <div className="mx-auto w-full max-w-md">
-        <Link href="/" className="mx-auto flex min-h-11 w-fit items-center gap-3 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest" aria-label="HisabNaki home">
+        <Link href="/" className="mx-auto flex min-h-11 w-fit items-center gap-3 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest" aria-label={t('auth.home')}>
           <span className="flex h-9 w-9 items-center justify-center rounded-md bg-purple"><Mic aria-hidden="true" className="h-5 w-5" /></span>
           <span className="text-xl font-bold tracking-tight">HisabNaki</span>
         </Link>
 
         <section className="mt-8 rounded-xl border border-forest/10 bg-beige-light p-5 shadow-sm sm:p-8" aria-labelledby="verify-heading">
-          <h1 id="verify-heading" className="text-2xl font-semibold tracking-tight">Verify your phone</h1>
-          <p className="mt-2 text-sm leading-6 text-muted">Enter the six-digit code sent to your phone. After verification, sign in with your phone number and password.</p>
+          <h1 id="verify-heading" className="text-2xl font-semibold tracking-tight">{t('verify.title')}</h1>
+          <p className="mt-2 text-sm leading-6 text-muted">{t('verify.description')}</p>
 
           <form className="mt-6 space-y-5" aria-labelledby="verify-heading" onSubmit={verify} noValidate>
             <div>
-              <label htmlFor="verify-phone" className="mb-1.5 block text-sm font-medium">Phone number</label>
+              <label htmlFor="verify-phone" className="mb-1.5 block text-sm font-medium">{t('auth.phoneNumber')}</label>
               <input id="verify-phone" name="tel" type="tel" inputMode="tel" autoComplete="tel" required value={phone} onChange={event => setPhone(event.target.value)} aria-invalid={invalidField === 'verify-phone' || undefined} aria-describedby={invalidField === 'verify-phone' ? 'verification-error' : undefined} className="min-h-11 w-full rounded-md border border-forest/60 bg-white px-3 text-base text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest" />
             </div>
             <div>
-              <label htmlFor="verify-code" className="mb-1.5 block text-sm font-medium">6-digit verification code</label>
+              <label htmlFor="verify-code" className="mb-1.5 block text-sm font-medium">{t('verify.codeLabel')}</label>
               <input id="verify-code" name="one-time-code" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={code} onChange={event => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))} aria-invalid={invalidField === 'verify-code' || undefined} aria-describedby={invalidField === 'verify-code' ? 'verification-error' : undefined} className="min-h-11 w-full rounded-md border border-forest/60 bg-white px-3 text-base tracking-[0.2em] text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest" />
             </div>
 
-            {isError && feedback && <p id="verification-error" role={invalidField ? undefined : 'alert'} className="rounded-md border border-forest/15 bg-beige p-3 text-sm leading-5 text-forest">{feedback}</p>}
-            <p role="status" className={!isError && feedback ? 'rounded-md border border-forest/15 bg-beige p-3 text-sm leading-5 text-forest' : 'sr-only'}>{!isError && feedback}</p>
+            {isError && feedback && <p id="verification-error" role={invalidField ? undefined : 'alert'} className="rounded-md border border-forest/15 bg-beige p-3 text-sm leading-5 text-forest">{t(feedback)}</p>}
+            <p role="status" className={!isError && feedback ? 'rounded-md border border-forest/15 bg-beige p-3 text-sm leading-5 text-forest' : 'sr-only'}>{!isError && feedback ? t(feedback) : ''}</p>
 
-            <Button type="submit" disabled={submitting} className="w-full" aria-busy={submitting}>{submitting ? 'Verifying…' : 'Verify phone'}</Button>
+            <Button type="submit" disabled={submitting} className="w-full" aria-busy={submitting}>{submitting ? t('verify.submitting') : t('verify.submit')}</Button>
           </form>
 
           <Button type="button" variant="outline" className="mt-3 w-full aria-disabled:pointer-events-none aria-disabled:opacity-50" aria-disabled={resending || submitting || resendCooldownSeconds > 0} aria-busy={resending} onClick={() => { void resend(); }}>
-            {resending ? 'Requesting code…' : resendCooldownSeconds > 0 ? `Resend code in ${resendCooldownSeconds}s` : 'Resend code'}
+            {resending ? t('verify.requesting') : resendCooldownSeconds > 0 ? t('verify.resendIn', { seconds: resendCooldownSeconds }) : t('verify.resend')}
           </Button>
-          <p className="mt-5 text-center text-sm text-muted">Already verified? <Link href="/login" className="font-medium text-forest underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">Sign in</Link></p>
-          <p className="mt-2 text-center text-sm text-muted">Need to start again? <Link href="/signup" className="font-medium text-forest underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">Back to signup</Link></p>
+          <p className="mt-5 text-center text-sm text-muted">{t('verify.alreadyVerified')} <Link href="/login" className="font-medium text-forest underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">{t('verify.signIn')}</Link></p>
+          <p className="mt-2 text-center text-sm text-muted">{t('verify.startAgain')} <Link href="/signup" className="font-medium text-forest underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">{t('verify.backToSignup')}</Link></p>
         </section>
-        <Link href="/" className="mx-auto mt-5 flex min-h-11 w-fit items-center px-2 text-sm font-medium text-forest underline underline-offset-4 hover:text-forest-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">Back to site</Link>
+        <Link href="/" className="mx-auto mt-5 flex min-h-11 w-fit items-center px-2 text-sm font-medium text-forest underline underline-offset-4 hover:text-forest-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">{t('auth.backToSite')}</Link>
       </div>
     </main>
   );

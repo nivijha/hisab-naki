@@ -10,6 +10,8 @@ import { DashboardAccessBoundary } from '@/components/auth/dashboard-access-boun
 import { useAuth } from '@/components/auth/auth-provider';
 import { apiClient, ApiError } from '@/lib/api-client';
 import { formatInrAmount, readInrAmount } from '@/lib/inr';
+import { formatDisplayDate } from '@/lib/i18n/display';
+import { useLanguage } from '@/lib/i18n/language';
 import { type NormalizedTransaction } from '@/lib/transaction-contract';
 import {
   buildTransactionHistoryPath,
@@ -33,11 +35,11 @@ type PanelState<T> =
   | { status: 'not-found'; data?: never }
   | { status: 'success'; data: T };
 
-function panelErrorMessage(error: unknown) {
+function panelErrorMessage(error: unknown, t: ReturnType<typeof useLanguage>['t']) {
   if (!(error instanceof ApiError)) return undefined;
-  if (error.kind === 'timeout' || error.kind === 'network') return error.message;
-  if (error.status === 429) return 'Too many requests. Please wait before retrying.';
-  if (error.status && error.status >= 500) return 'HisabNaki is temporarily unavailable. Please try again later.';
+  if (error.kind === 'timeout' || error.kind === 'network') return t('common.networkError');
+  if (error.status === 429) return t('common.tooManyRequests');
+  if (error.status && error.status >= 500) return t('common.temporarilyUnavailable');
 }
 
 function normalizeCustomerOptions(value: unknown): CustomerOption[] | null {
@@ -52,6 +54,7 @@ function normalizeCustomerOptions(value: unknown): CustomerOption[] | null {
 }
 
 function useTransactionHistoryPanel(path: string) {
+  const { t } = useLanguage();
   const [state, setState] = useState<PanelState<TransactionHistoryResponse>>({ status: 'loading' });
   const request = useRef<AbortController | null>(null);
   const active = useRef(false);
@@ -79,13 +82,13 @@ function useTransactionHistoryPanel(path: string) {
     } catch (error) {
       if (controller.signal.aborted) return false;
       if (request.current === controller) {
-        setState(previous => ({ status: 'error', data: previous.data, message: panelErrorMessage(error) }));
+        setState(previous => ({ status: 'error', data: previous.data, message: panelErrorMessage(error, t) }));
       }
       return false;
     } finally {
       if (request.current === controller) request.current = null;
     }
-  }, [path]);
+  }, [path, t]);
 
   useEffect(() => {
     active.current = true;
@@ -100,23 +103,17 @@ function useTransactionHistoryPanel(path: string) {
   return { state, load };
 }
 
-function formatDate(value: string) {
-  return new Date(value).toLocaleString('en-IN', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  });
-}
-
 function TransactionTypeBadge({ type, status }: { type: Transaction['type']; status: Transaction['status'] }) {
+  const { t } = useLanguage();
   if (status === 'VOIDED') {
     return (
       <span className="inline-flex items-center gap-1 rounded-full bg-beige-light px-2.5 py-0.5 text-xs font-medium text-muted">
-        Voided {type === 'PAYMENT' ? 'repayment' : type.toLowerCase()}
+        {t('transaction.voidedType', { type: t(type === 'PAYMENT' ? 'transaction.repays' : type === 'CREDIT' ? 'transaction.creditLabel' : type === 'SALE' ? 'transaction.saleLabel' : 'transaction.expenseLabel') })}
       </span>
     );
   }
   const variant = type === 'PAYMENT' ? 'bg-purple/10 text-purple' : type === 'CREDIT' ? 'bg-beige text-forest' : type === 'SALE' ? 'bg-green-50 text-green-700' : 'bg-amber-50 text-amber-700';
-  const label = type === 'PAYMENT' ? 'Repayment' : type === 'CREDIT' ? 'Credit' : type === 'SALE' ? 'Sale' : 'Expense';
+  const label = t(type === 'PAYMENT' ? 'transaction.repays' : type === 'CREDIT' ? 'transaction.creditLabel' : type === 'SALE' ? 'transaction.saleLabel' : 'transaction.expenseLabel');
   return (
     <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${variant}`}>
       {label}
@@ -125,6 +122,7 @@ function TransactionTypeBadge({ type, status }: { type: Transaction['type']; sta
 }
 
 function TransactionRow({ transaction }: { transaction: Transaction }) {
+  const { language, t } = useLanguage();
   const isVoided = transaction.status === 'VOIDED';
   const amountColor = isVoided ? 'text-muted line-through decoration-muted' : 'text-forest';
 
@@ -135,9 +133,9 @@ function TransactionRow({ transaction }: { transaction: Transaction }) {
       style={{ cursor: 'default' }}
     >
       <div className="min-w-0 flex-1 break-words">
-        <p className="text-sm font-semibold leading-5 text-forest">{transaction.customer?.name || 'General'}</p>
+        <p className="text-sm font-semibold leading-5 text-forest">{transaction.customer?.name || t('transaction.general')}</p>
         <p className="mt-1 text-xs leading-5 text-muted [overflow-wrap:anywhere]">
-          {transaction.description || 'Transaction'} • {formatDate(transaction.createdAt)}
+          {transaction.description || t('transaction.descriptionFallback')} • {formatDisplayDate(transaction.createdAt, language)}
         </p>
       </div>
       <div className="flex min-w-0 max-w-full flex-col items-stretch justify-between gap-2 sm:max-w-[45%] sm:shrink-0 sm:flex-row sm:items-end sm:text-right">
@@ -155,7 +153,8 @@ function TransactionRow({ transaction }: { transaction: Transaction }) {
   );
 }
 
-function PanelError({ panel, retry, message, retained }: { panel: string; retry: () => void; message?: string; retained?: boolean }) {
+function PanelError({ panel, retry, retained }: { panel: string; retry: () => void; retained?: boolean }) {
+  const { t } = useLanguage();
   return (
     <div className="flex flex-col items-center justify-center gap-3 text-center text-sm py-10">
       <div className="flex h-10 w-10 items-center justify-center rounded-full bg-forest/10 text-forest">
@@ -164,16 +163,17 @@ function PanelError({ panel, retry, message, retained }: { panel: string; retry:
         </svg>
       </div>
       <p role="status" className="text-forest">
-        Couldn&apos;t load {panel}.{message && ` ${message}`}{retained && ' Showing last loaded information.'}
+        {t('common.retryPanel', { panel })}{retained && ` ${t('common.showingLastLoaded')}`}
       </p>
       <Button type="button" variant="outline" size="sm" onClick={retry} className="min-h-10">
-        Retry
+        {t('transaction.retry')}
       </Button>
     </div>
   );
 }
 
 function EmptyState({ hasActiveFilters, onClearFilters }: { hasActiveFilters: boolean; onClearFilters: () => void }) {
+  const { t } = useLanguage();
   return (
     <div className="flex flex-col items-center justify-center gap-3 py-10 text-center">
       <div className="flex h-14 w-14 items-center justify-center rounded-full bg-forest/10 text-forest">
@@ -182,17 +182,17 @@ function EmptyState({ hasActiveFilters, onClearFilters }: { hasActiveFilters: bo
         </svg>
       </div>
       <div>
-        <p className="text-base font-medium text-forest">No transactions found</p>
+        <p className="text-base font-medium text-forest">{t('transaction.noResults')}</p>
         {hasActiveFilters ? (
-          <p className="mt-1 text-sm text-muted">Try changing or resetting the filters.</p>
+          <p className="mt-1 text-sm text-muted">{t('transaction.changeFilters')}</p>
         ) : (
-          <p className="mt-1 text-sm text-muted">Transactions will appear here once recorded.</p>
+          <p className="mt-1 text-sm text-muted">{t('transaction.willAppear')}</p>
         )}
       </div>
       {hasActiveFilters && (
         <Button type="button" variant="outline" size="sm" onClick={onClearFilters} className="min-h-10">
           <X className="h-4 w-4 mr-1.5" aria-hidden="true" />
-          Clear filters
+          {t('transaction.clearFilters')}
         </Button>
       )}
     </div>
@@ -200,8 +200,9 @@ function EmptyState({ hasActiveFilters, onClearFilters }: { hasActiveFilters: bo
 }
 
 function LoadingState() {
+  const { t } = useLanguage();
   return (
-    <ul className="space-y-3" role="list" aria-label="Loading transactions">
+    <ul className="space-y-3" role="list" aria-label={t('transaction.loading')}>
       {Array.from({ length: 5 }).map((_, i) => (
         <li key={i} className="flex min-w-0 flex-col items-stretch gap-3 rounded-[12px] border border-forest/5 bg-white p-4 sm:flex-row sm:items-center">
           <div className="min-w-0 flex-1 space-y-2">
@@ -244,6 +245,7 @@ function FilterSection({
   handleFilterChange: (update: Partial<Omit<TransactionHistoryFilterState, 'page'>>) => void;
   handleResetFilters: () => void;
 }) {
+  const { t } = useLanguage();
   return (
     <div className="space-y-4">
       <div className="flex min-w-0 flex-col justify-between gap-3 sm:flex-row sm:items-center">
@@ -252,8 +254,8 @@ function FilterSection({
             <Filter className="h-5 w-5 text-purple" aria-hidden="true" />
           </div>
           <div>
-            <h2 className="text-base font-semibold text-forest">Filters</h2>
-            <p className="text-xs text-muted">Narrow down your transaction history</p>
+            <h2 className="text-base font-semibold text-forest">{t('transaction.filters')}</h2>
+            <p className="text-xs text-muted">{t('transaction.narrowHistory')}</p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -267,49 +269,49 @@ function FilterSection({
             className="gap-1.5 min-h-10"
           >
             <Filter className="h-4 w-4" aria-hidden="true" />
-            {showFilters ? 'Hide' : 'Show'} filters
+            {showFilters ? t('transaction.hideFilters') : t('transaction.showFilters')}
           </Button>
           {hasActiveFilters && (
             <Button type="button" variant="ghost" size="sm" onClick={handleResetFilters} className="gap-1.5 min-h-10">
               <X className="h-4 w-4" aria-hidden="true" />
-              Reset
+              {t('transaction.reset')}
             </Button>
           )}
         </div>
       </div>
 
       {showFilters && (
-        <div id="transaction-filters" className="min-w-0 rounded-[12px] border border-forest/10 bg-beige-light p-4 sm:p-5" role="group" aria-label="Transaction filters">
+        <div id="transaction-filters" className="min-w-0 rounded-[12px] border border-forest/10 bg-beige-light p-4 sm:p-5" role="group" aria-label={t('transaction.filterLabel')}>
           <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div className="min-w-0 space-y-1.5">
-              <label htmlFor="history-type" className="text-xs font-medium text-forest">Transaction type</label>
+              <label htmlFor="history-type" className="text-xs font-medium text-forest">{t('transaction.type')}</label>
               <select
                 id="history-type"
                 value={filters.type}
                 onChange={e => handleFilterChange({ type: e.target.value })}
                 className="min-h-11 w-full min-w-0 rounded-[8px] border border-forest/60 bg-white px-3 text-base text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
               >
-                <option value="">All types</option>
-                <option value="CREDIT">Credit</option>
-                <option value="PAYMENT">Payment</option>
-                <option value="SALE">Sale</option>
-                <option value="EXPENSE">Expense</option>
+                <option value="">{t('transaction.allTypes')}</option>
+                <option value="CREDIT">{t('transaction.credit')}</option>
+                <option value="PAYMENT">{t('transaction.payment')}</option>
+                <option value="SALE">{t('transaction.sale')}</option>
+                <option value="EXPENSE">{t('transaction.expense')}</option>
               </select>
             </div>
             <div className="min-w-0 space-y-1.5">
-              <label htmlFor="history-customer" className="text-xs font-medium text-forest">Customer</label>
+              <label htmlFor="history-customer" className="text-xs font-medium text-forest">{t('transaction.customer')}</label>
               <select
                 id="history-customer"
                 value={filters.customerId}
                 onChange={e => handleFilterChange({ customerId: e.target.value })}
                 className="min-h-11 w-full min-w-0 max-w-full rounded-[8px] border border-forest/60 bg-white px-3 text-base text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
               >
-                <option value="">All customers</option>
+                <option value="">{t('transaction.allCustomers')}</option>
                 {customers.map(customer => <option key={customer.id} value={customer.id}>{customer.name}</option>)}
               </select>
             </div>
             <div className="min-w-0 space-y-1.5">
-              <label htmlFor="history-from" className="text-xs font-medium text-forest">From date</label>
+              <label htmlFor="history-from" className="text-xs font-medium text-forest">{t('transaction.fromDate')}</label>
               <input
                 id="history-from"
                 type="date"
@@ -320,7 +322,7 @@ function FilterSection({
               />
             </div>
             <div className="min-w-0 space-y-1.5">
-              <label htmlFor="history-to" className="text-xs font-medium text-forest">To date</label>
+              <label htmlFor="history-to" className="text-xs font-medium text-forest">{t('transaction.toDate')}</label>
               <input
                 id="history-to"
                 type="date"
@@ -333,14 +335,14 @@ function FilterSection({
           </div>
           {customerLoadError && (
             <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-800">
-              <p>Couldn&apos;t load customer options. {customerLoadError}</p>
+              <p>{t('transaction.customerOptionsError')}</p>
               <Button type="button" variant="link" size="sm" className="px-0 underline" onClick={() => setCustomerRetryCount(current => current + 1)}>
-                Retry
+                {t('transaction.retry')}
               </Button>
             </div>
           )}
           {hasActiveFilters && (
-            <p className="text-xs text-muted">Filters applied. Results update automatically.</p>
+            <p className="text-xs text-muted">{t('transaction.filtersApplied')}</p>
           )}
         </div>
       )}
@@ -359,10 +361,11 @@ function Pagination({
   handlePageChange: (page: number) => void;
   state: PanelState<TransactionHistoryResponse>;
 }) {
+  const { t } = useLanguage();
   if (!history || !history.totalPages || history.totalPages <= 1) return null;
 
   return (
-    <nav aria-label="Transaction history pages" className="flex flex-wrap items-center justify-center gap-2 border-t border-forest/10 pt-4">
+    <nav aria-label={t('transaction.historyPages')} className="flex flex-wrap items-center justify-center gap-2 border-t border-forest/10 pt-4">
       <Button
         type="button"
         variant="outline"
@@ -372,10 +375,10 @@ function Pagination({
         className="min-h-10 gap-1.5"
       >
         <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-        Previous
+        {t('common.previous')}
       </Button>
       <span className="flex min-h-10 items-center px-3 text-sm text-muted" role="status">
-        Page {filters.page} of {history.totalPages}
+        {t('common.pageOf', { page: filters.page, total: history.totalPages })}
       </span>
       <Button
         type="button"
@@ -385,7 +388,7 @@ function Pagination({
         onClick={() => handlePageChange(filters.page + 1)}
         className="min-h-10 gap-1.5"
       >
-        Next
+        {t('common.next')}
         <ChevronRight className="h-4 w-4" aria-hidden="true" />
       </Button>
     </nav>
@@ -394,6 +397,7 @@ function Pagination({
 
 function TransactionHistoryPage() {
   const { selectedBusiness } = useAuth();
+  const { t } = useLanguage();
   const [filters, setFilters] = useState<TransactionHistoryFilterState>({ page: 1, type: '', customerId: '', from: '', to: '' });
   const [showFilters, setShowFilters] = useState(false);
   const [customers, setCustomers] = useState<CustomerOption[]>([]);
@@ -430,7 +434,7 @@ function TransactionHistoryPage() {
         }
       } catch (error) {
         if (controller.signal.aborted || !active) return;
-        setCustomerLoadError(panelErrorMessage(error) ?? (error instanceof Error ? error.message : 'The customer options response was invalid.'));
+        setCustomerLoadError(panelErrorMessage(error, t) ?? t('common.invalidResponse'));
       }
     };
 
@@ -439,7 +443,7 @@ function TransactionHistoryPage() {
       active = false;
       controller.abort();
     };
-  }, [customerRetryCount, selectedBusiness?.businessId]);
+  }, [customerRetryCount, selectedBusiness?.businessId, t]);
 
   const handleFilterChange = useCallback((update: Partial<Omit<TransactionHistoryFilterState, 'page'>>) => {
     setFilters(current => updateTransactionHistoryFilters(current, update));
@@ -464,20 +468,20 @@ function TransactionHistoryPage() {
             <Link
               href="/dashboard"
               className="inline-flex min-h-11 max-w-full shrink-0 items-center gap-2 text-sm font-medium text-forest underline underline-offset-4 hover:text-forest-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
-              aria-label="Back to dashboard"
+              aria-label={t('transaction.backToDashboard')}
             >
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              Back to dashboard
+              {t('transaction.backToDashboard')}
             </Link>
             <div className="flex min-w-0 flex-col items-start gap-1">
-              <h1 className="min-w-0 break-words text-[clamp(1.5rem,4vw,2rem)] font-bold leading-tight tracking-tight text-forest">Transaction history</h1>
-              <p className="text-sm leading-6 text-muted">Review and manage all your business transactions.</p>
+              <h1 className="min-w-0 break-words text-[clamp(1.5rem,4vw,2rem)] font-bold leading-tight tracking-tight text-forest">{t('transaction.history')}</h1>
+              <p className="text-sm leading-6 text-muted">{t('transaction.reviewManage')}</p>
             </div>
           </div>
           {history && history.total !== undefined && (
             <div className="flex min-h-10 items-center gap-2 rounded-full bg-forest/5 px-3 text-sm font-medium text-forest sm:ml-auto">
               <span className="text-base font-bold">{history.total}</span>
-              <span className="text-muted">transactions</span>
+              <span className="text-muted">{t('transaction.count')}</span>
             </div>
           )}
         </header>
@@ -503,16 +507,16 @@ function TransactionHistoryPage() {
             )}
 
             {state.status === 'error' && !history && (
-              <PanelError panel="transaction history" retry={load} message={state.message} />
+              <PanelError panel={t('transaction.history')} retry={load} />
             )}
 
             {history && (
               <>
                 <div className="mb-4 flex min-w-0 flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
                   <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
-                    <span>Showing <span className="font-medium text-forest">{history.transactions.length}</span> of <span className="font-medium text-forest">{history.total ?? 'unknown'}</span> transactions</span>
+                    <span>{t('common.showingOf', { shown: history.transactions.length, total: history.total ?? t('common.unknown'), item: t('transaction.transactions') })}</span>
                     {history.totalPages && history.totalPages > 1 && (
-                      <span className="px-2 rounded-full bg-forest/10 text-forest">Page {filters.page} of {history.totalPages}</span>
+                      <span className="px-2 rounded-full bg-forest/10 text-forest">{t('common.pageOf', { page: filters.page, total: history.totalPages })}</span>
                     )}
                   </div>
                 </div>

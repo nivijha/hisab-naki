@@ -11,6 +11,7 @@ import { DashboardAccessBoundary } from '@/components/auth/dashboard-access-boun
 import { useAuth } from '@/components/auth/auth-provider';
 import { apiClient, ApiError } from '@/lib/api-client';
 import { formatInrAmount, readInrAmount } from '@/lib/inr';
+import { useLanguage, type TranslationKey } from '@/lib/i18n/language';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -55,15 +56,16 @@ function normalizeMutationCustomer(value: unknown, expectedId?: string): Custome
   return { id: value.id, name: value.name, phone: value.phone as string | null | undefined };
 }
 
-function panelErrorMessage(error: unknown) {
+function panelErrorMessage(error: unknown, t: ReturnType<typeof useLanguage>['t']) {
   if (!(error instanceof ApiError)) return undefined;
-  if (error.kind === 'timeout' || error.kind === 'network') return error.message;
-  if (error.status === 429) return 'Too many requests. Please wait before retrying.';
-  if (error.status && error.status >= 500) return 'HisabNaki is temporarily unavailable. Please try again later.';
+  if (error.kind === 'timeout' || error.kind === 'network') return t('common.networkError');
+  if (error.status === 429) return t('common.tooManyRequests');
+  if (error.status && error.status >= 500) return t('common.temporarilyUnavailable');
 }
 
 function useCustomersPanel() {
   const { refreshMemberships } = useAuth();
+  const { t } = useLanguage();
   const [state, setState] = useState<{ status: 'loading' | 'success' | 'error'; data?: Customer[]; message?: string }>({ status: 'loading' });
   const request = useRef<AbortController | null>(null);
   const active = useRef(false);
@@ -91,13 +93,13 @@ function useCustomersPanel() {
     } catch (error) {
       if (controller.signal.aborted) return false;
       if (request.current === controller) {
-        setState(previous => ({ status: 'error', data: previous.data, message: panelErrorMessage(error) }));
+        setState(previous => ({ status: 'error', data: previous.data, message: panelErrorMessage(error, t) }));
       }
       return false;
     } finally {
       if (request.current === controller) request.current = null;
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     active.current = true;
@@ -114,12 +116,13 @@ function useCustomersPanel() {
   return { state, load, refresh };
 }
 
-function PanelError({ panel, retry, message }: { panel: string; retry: () => void; message?: string }) {
+function PanelError({ panel, retry }: { panel: string; retry: () => void }) {
+  const { t } = useLanguage();
   return (
     <div className="flex flex-col items-center justify-center gap-2 text-center text-sm text-muted py-8">
-      <p role="status">Couldn't load {panel}.{message && ` ${message}`}</p>
+      <p role="status">{t('customer.couldNotLoad', { panel })}</p>
       <Button type="button" variant="link" size="sm" onClick={retry} className="underline">
-        Retry
+        {t('common.retry')}
       </Button>
     </div>
   );
@@ -132,6 +135,7 @@ function SearchInput({ value, onChange, onClear, placeholder, autoFocus = false 
   placeholder: string;
   autoFocus?: boolean;
 }) {
+  const { t } = useLanguage();
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -157,7 +161,7 @@ function SearchInput({ value, onChange, onClear, placeholder, autoFocus = false 
           size="sm"
           className="absolute right-1 top-1/2 -translate-y-1/2 h-9 px-2"
           onClick={onClear}
-          aria-label="Clear search"
+          aria-label={t('customer.clearSearch')}
         >
           <X className="h-4 w-4" aria-hidden="true" />
         </Button>
@@ -181,6 +185,7 @@ function CustomerCard({
   onViewLedger: () => void;
   disabled: boolean;
 }) {
+  const { t } = useLanguage();
   const outstanding = formatInrAmount(customer.outstandingBalance);
   const isPositive = !customer.outstandingBalance.startsWith('-');
 
@@ -199,20 +204,20 @@ function CustomerCard({
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="font-semibold text-forest text-base leading-snug break-words">{customer.name}</p>
-                {duplicate && <p className="mt-0.5 text-xs text-muted">Customer ID {customer.id}</p>}
+                {duplicate && <p className="mt-0.5 text-xs text-muted">{t('customer.duplicateId', { id: customer.id })}</p>}
               </div>
               <span className="shrink-0 whitespace-nowrap rounded-full bg-purple/10 px-2.5 py-0.5 text-xs font-semibold text-forest">
-                {customer.transactionCount} txn{customer.transactionCount !== 1 ? 's' : ''}
+                {t('customer.transactionCount', { count: customer.transactionCount })}
               </span>
             </div>
 
-            <p className="text-sm text-muted break-words">{customer.phone || 'No phone saved'}</p>
+            <p className="text-sm text-muted break-words">{customer.phone || t('customer.noPhone')}</p>
 
             <div className="flex items-baseline gap-1.5">
               <span className={`font-bold text-forest [overflow-wrap:anywhere] ${outstanding.length > 14 ? 'text-[clamp(0.875rem,2.5vw,1.125rem)]' : 'text-lg'}`}>
                 {outstanding}
               </span>
-              <span className="text-xs text-muted">outstanding</span>
+              <span className="text-xs text-muted">{t('customer.outstanding')}</span>
             </div>
           </div>
 
@@ -226,7 +231,7 @@ function CustomerCard({
               onClick={e => { e.preventDefault(); e.stopPropagation(); onViewLedger(); }}
             >
               <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-              View ledger
+              {t('customer.viewLedger')}
             </Button>
             <Button
               type="button"
@@ -237,7 +242,7 @@ function CustomerCard({
               onClick={e => { e.preventDefault(); e.stopPropagation(); onEdit(); }}
             >
               <Edit className="h-3.5 w-3.5" aria-hidden="true" />
-              Edit
+              {t('customer.edit')}
             </Button>
             <Button
               type="button"
@@ -248,7 +253,7 @@ function CustomerCard({
               onClick={e => { e.preventDefault(); e.stopPropagation(); onDelete(); }}
             >
               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-              Delete
+              {t('customer.delete')}
             </Button>
           </div>
         </div>
@@ -277,7 +282,7 @@ function CustomerForm({
   customers: Customer[];
   nameInput: string;
   phoneInput: string;
-  nameError: string;
+  nameError: TranslationKey | '';
   onNameChange: (value: string) => void;
   onPhoneChange: (value: string) => void;
   onSubmit: (e: FormEvent<HTMLFormElement>) => void;
@@ -286,6 +291,7 @@ function CustomerForm({
   saving: boolean;
   nameFieldRef: React.RefObject<HTMLInputElement>;
 }) {
+  const { t } = useLanguage();
   useEffect(() => {
     nameFieldRef.current?.focus();
   }, [nameFieldRef]);
@@ -302,15 +308,15 @@ function CustomerForm({
       }}
     >
       <div>
-        <h3 className="font-semibold text-forest">{mode === 'create' ? 'Add customer' : 'Edit customer'}</h3>
+        <h3 className="font-semibold text-forest">{mode === 'create' ? t('customer.addTitle') : t('customer.editTitle')}</h3>
         {mode === 'edit' && customer && (
-          <p className="mt-1 text-xs text-muted">Editing {customer.name} · Customer ID {customer.id}</p>
+          <p className="mt-1 text-xs text-muted">{t('customer.editing', { name: customer.name, id: customer.id })}</p>
         )}
       </div>
 
       <div className="space-y-1">
         <label htmlFor="customer-name-input" className="text-sm font-medium text-forest">
-          Customer name <span aria-hidden="true">*</span>
+          {t('customer.name')} <span aria-hidden="true">*</span>
         </label>
         <input
           ref={nameFieldRef}
@@ -327,7 +333,7 @@ function CustomerForm({
 
       <div className="space-y-1">
         <label htmlFor="customer-phone-input" className="text-sm font-medium text-forest">
-          Phone number <span className="font-normal text-muted">(optional)</span>
+          {t('customer.phone')} <span className="font-normal text-muted">{t('customer.optional')}</span>
         </label>
         <input
           id="customer-phone-input"
@@ -341,14 +347,14 @@ function CustomerForm({
         />
       </div>
 
-      {nameError && <p role="alert" className="text-sm text-forest-dark">{nameError}</p>}
+      {nameError && <p role="alert" className="text-sm text-forest-dark">{t(nameError)}</p>}
 
       <div className="flex flex-wrap gap-2 pt-1">
         <Button type="submit" disabled={disabled || saving} className="min-w-0 sm:min-w-[140px] flex-1 sm:flex-initial">
-          {saving ? 'Saving…' : mode === 'create' ? 'Save customer' : 'Save changes'}
+          {saving ? t('customer.saving') : mode === 'create' ? t('customer.save') : t('customer.saveChanges')}
         </Button>
         <Button type="button" variant="outline" disabled={disabled} onClick={onCancel} className="min-w-0 sm:min-w-[100px] flex-1 sm:flex-initial">
-          Cancel
+          {t('customer.cancel')}
         </Button>
       </div>
     </form>
@@ -368,6 +374,7 @@ function DeleteConfirmation({
   disabled: boolean;
   deleting: boolean;
 }) {
+  const { t } = useLanguage();
   const cancelButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -388,15 +395,14 @@ function DeleteConfirmation({
       }}
     >
       <div>
-        <h3 id="delete-customer-title" className="font-semibold text-forest">Delete this customer?</h3>
+        <h3 id="delete-customer-title" className="font-semibold text-forest">{t('customer.deleteConfirm')}</h3>
         <p id="delete-customer-identity" className="mt-1 break-words text-sm">
           {customer.name}{customer.phone ? ` · ${customer.phone}` : ''}
-          <span className="block text-xs text-muted">Customer ID {customer.id}</span>
+          <span className="block text-xs text-muted">{t('customer.duplicateId', { id: customer.id })}</span>
         </p>
       </div>
       <p id="delete-customer-warning" className="text-sm text-muted">
-        This removes the customer from the active list. Existing transaction history is retained,
-        but the customer ledger may no longer be available. Check the balance before continuing.
+        {t('customer.deleteWarning')}
       </p>
       <div className="flex flex-wrap gap-2 pt-1">
         <Button
@@ -406,7 +412,7 @@ function DeleteConfirmation({
           onClick={onConfirm}
           className="min-w-0 sm:min-w-[140px] flex-1 sm:flex-initial"
         >
-          {deleting ? 'Deleting…' : 'Delete customer'}
+          {deleting ? t('customer.deleting') : t('customer.deleteAction')}
         </Button>
         <Button
           ref={cancelButtonRef}
@@ -416,7 +422,7 @@ function DeleteConfirmation({
           onClick={onCancel}
           className="min-w-0 sm:min-w-[100px] flex-1 sm:flex-initial"
         >
-          Cancel
+          {t('customer.cancel')}
         </Button>
       </div>
     </section>
@@ -424,35 +430,39 @@ function DeleteConfirmation({
 }
 
 function EmptyState() {
+  const { t } = useLanguage();
   return (
     <div className="flex flex-col items-center justify-center py-12 text-muted">
       <Users className="h-10 w-10 opacity-50 mb-3" />
-      <p className="text-base font-medium text-forest">No customers yet</p>
-      <p className="mt-1 text-sm text-muted">Add your first customer to get started</p>
+      <p className="text-base font-medium text-forest">{t('customer.noCustomers')}</p>
+      <p className="mt-1 text-sm text-muted">{t('customer.addFirst')}</p>
     </div>
   );
 }
 
 function LoadingState() {
+  const { t } = useLanguage();
   return (
     <p role="status" className="flex min-h-28 items-center justify-center text-sm text-muted">
-      Loading customers…
+      {t('customer.loading')}
     </p>
   );
 }
 
 function ErrorState({ retry }: { retry: () => void }) {
+  const { t } = useLanguage();
   return (
     <div className="flex min-h-28 items-center justify-center">
-      <PanelError panel="customers" retry={retry} />
+      <PanelError panel={t('nav.customers')} retry={retry} />
     </div>
   );
 }
 
 function NoResultsState() {
+  const { t } = useLanguage();
   return (
     <p role="status" className="min-h-28 py-4 text-center text-sm text-muted">
-      No customers match that name or phone number. Try a different name or number.
+      {t('customer.noMatches')}
     </p>
   );
 }
@@ -463,11 +473,12 @@ function MutationWarning({
   onAcknowledge,
   disabled,
 }: {
-  message: string;
+  message: TranslationKey;
   onRefresh: () => void;
   onAcknowledge: () => void;
   disabled: boolean;
 }) {
+  const { t } = useLanguage();
   const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -482,28 +493,28 @@ function MutationWarning({
       role="group"
       aria-labelledby="customer-mutation-warning"
     >
-      <p id="customer-mutation-warning">{message}</p>
+      <p id="customer-mutation-warning">{t(message)}</p>
       <div className="flex flex-wrap gap-2">
         <Button type="button" variant="outline" disabled={disabled} onClick={onRefresh}>
-          Refresh customer list
+          {t('customer.refreshList')}
         </Button>
         <Button type="button" variant="outline" onClick={onAcknowledge}>
-          I understand; allow changes
+          {t('customer.acknowledge')}
         </Button>
       </div>
       <p className="text-xs text-muted">
-        Acknowledging does not confirm whether the change completed. It only unlocks actions;
-        do not repeat the original request until you have checked the customer details.
+        {t('customer.acknowledgeWarning')}
       </p>
     </div>
   );
 }
 
 function NoticeBanner({ message, error, onDismiss }: {
-  message: string;
+  message: TranslationKey | '';
   error: boolean;
   onDismiss?: () => void;
 }) {
+  const { t } = useLanguage();
   if (!message) return null;
   return (
     <div className="rounded-lg border p-3 text-sm text-forest" role={error ? 'alert' : 'status'}>
@@ -511,9 +522,9 @@ function NoticeBanner({ message, error, onDismiss }: {
         <span className="shrink-0 mt-0.5 flex h-5 w-5 items-center justify-center rounded-full text-xs font-medium">
           {error ? '!' : '✓'}
         </span>
-        <p className="flex-1">{message}</p>
+        <p className="flex-1">{message ? t(message) : ''}</p>
         {onDismiss && (
-          <Button type="button" variant="ghost" size="sm" className="shrink-0 p-1" onClick={onDismiss} aria-label="Dismiss">
+          <Button type="button" variant="ghost" size="sm" className="shrink-0 p-1" onClick={onDismiss} aria-label={t('common.dismiss')}>
             <X className="h-4 w-4" aria-hidden="true" />
           </Button>
         )}
@@ -524,6 +535,7 @@ function NoticeBanner({ message, error, onDismiss }: {
 
 export default function CustomersPage() {
   const { selectedBusiness, financialOperationStatus, setFinancialOperationStatus } = useAuth();
+  const { t } = useLanguage();
   const router = useRouter();
   const { state: customerState, load: loadCustomers, refresh: refreshCustomers } = useCustomersPanel();
   const [customerSearch, setCustomerSearch] = useState('');
@@ -531,8 +543,8 @@ export default function CustomersPage() {
   const [deleteTarget, setDeleteTarget] = useState<Customer | null>(null);
   const [customerNameInput, setCustomerNameInput] = useState('');
   const [customerPhoneInput, setCustomerPhoneInput] = useState('');
-  const [customerFormError, setCustomerFormError] = useState('');
-  const [customerNotice, setCustomerNotice] = useState('');
+  const [customerFormError, setCustomerFormError] = useState<TranslationKey | ''>('');
+  const [customerNotice, setCustomerNotice] = useState<TranslationKey | ''>('');
   const [customerNoticeError, setCustomerNoticeError] = useState(false);
   const [mutationUncertain, setMutationUncertain] = useState(false);
   const [mutationPending, setMutationPending] = useState(false);
@@ -578,7 +590,7 @@ export default function CustomersPage() {
     mutationLock.current = false;
     setFinancialOperationStatus('idle');
     setCustomerFormError('');
-    setCustomerNotice('The previous request was not repeated. Check the current customer details before making the same change again.');
+    setCustomerNotice('customer.previousNotRepeated');
     setCustomerNoticeError(false);
     setDeleteTarget(null);
     setCustomerEditor(null);
@@ -613,7 +625,7 @@ export default function CustomersPage() {
         throw new ApiError('The server returned an invalid customer response.', 'invalid-response');
       }
       setFinancialOperationStatus('idle');
-      setCustomerNotice('Customer request completed. The list is updating.');
+      setCustomerNotice('customer.completedUpdating');
       setCustomerNoticeError(false);
       window.clearTimeout(timeout);
       setFinancialOperationStatus('idle');
@@ -628,18 +640,16 @@ export default function CustomersPage() {
         setMutationUncertain(true);
         setMutationPending(false);
         setFinancialOperationStatus('uncertain');
-        const uncertainty = 'We could not confirm the result. The customer change may have completed. Do not repeat it yet; refresh the customer list and check the current details.';
-        setCustomerFormError(uncertainty);
-        setCustomerNotice(uncertainty);
+        setCustomerFormError('customer.mutationUncertain');
+        setCustomerNotice('customer.mutationUncertain');
         setCustomerNoticeError(true);
         return 'uncertain';
       }
       setMutationPending(false);
       mutationLock.current = false;
       setFinancialOperationStatus('idle');
-      const message = error instanceof ApiError ? error.message : 'Could not save customer changes. Check the details and try again.';
-      setCustomerFormError(message);
-      setCustomerNotice(message);
+      setCustomerFormError('customer.saveFailed');
+      setCustomerNotice('customer.saveFailed');
       setCustomerNoticeError(true);
       return 'definite-error';
     } finally {
@@ -651,7 +661,7 @@ export default function CustomersPage() {
     event.preventDefault();
     const name = customerNameInput.trim();
     if (!name) {
-      setCustomerFormError('Enter the customer name.');
+      setCustomerFormError('customer.enterName');
       customerNameField.current?.focus();
       return;
     }
@@ -660,14 +670,14 @@ export default function CustomersPage() {
     if (customerEditor?.mode === 'edit') {
       const current = customers.find(customer => customer.id === customerEditor.customerId);
       if (!current) {
-        setCustomerFormError('This customer is no longer in the list. Refresh the list and try again.');
+        setCustomerFormError('customer.noLongerListed');
         return;
       }
       const updates: { name?: string; phone?: string } = {};
       if (name !== current.name) updates.name = name;
       if (customerPhoneInput !== (current.phone ?? '')) updates.phone = customerPhoneInput;
       if (Object.keys(updates).length === 0) {
-        setCustomerFormError('No changes to save.');
+        setCustomerFormError('customer.noChanges');
         return;
       }
       const outcome = await runCustomerMutation(`/api/customers/${encodeURIComponent(current.id)}`, {
@@ -679,7 +689,7 @@ export default function CustomersPage() {
         setCustomerEditor(null);
         setCustomerFormError('');
         restoreCustomerActionFocus();
-        setCustomerNotice('Customer details updated.');
+        setCustomerNotice('customer.updated');
       }
       return;
     }
@@ -695,7 +705,7 @@ export default function CustomersPage() {
       setCustomerEditor(null);
       setCustomerFormError('');
       restoreCustomerActionFocus();
-      setCustomerNotice('Customer request completed. The customer list has been refreshed.');
+      setCustomerNotice('customer.completedRefreshed');
     }
   };
 
@@ -733,7 +743,7 @@ export default function CustomersPage() {
     const outcome = await runCustomerMutation(`/api/customers/${encodeURIComponent(target.id)}`, { method: 'DELETE' }, target.id);
     if (outcome === 'success') {
       setDeleteTarget(null);
-      setCustomerNotice(`${target.name} was deleted.`);
+      setCustomerNotice('customer.deletedGeneric');
       window.requestAnimationFrame(() => addCustomerTrigger.current?.focus());
     } else if (outcome === 'definite-error') {
       setDeleteTarget(null);
@@ -773,14 +783,14 @@ export default function CustomersPage() {
             <Link
               href="/dashboard"
               className="inline-flex min-h-11 max-w-full shrink-0 items-center gap-2 text-sm font-medium text-forest underline underline-offset-4 hover:text-forest-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
-              aria-label="Back to dashboard"
+              aria-label={t('customer.backToDashboard')}
             >
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              Back to dashboard
+              {t('customer.backToDashboard')}
             </Link>
             <div className="flex min-w-0 flex-col items-start gap-1">
-              <h1 className="min-w-0 break-words text-[clamp(1.5rem,4vw,2rem)] font-bold leading-tight tracking-tight text-forest">Customers</h1>
-              <p className="text-sm leading-6 text-muted">Manage customers for {selectedBusiness?.businessName}</p>
+              <h1 className="min-w-0 break-words text-[clamp(1.5rem,4vw,2rem)] font-bold leading-tight tracking-tight text-forest">{t('customer.pageTitle')}</h1>
+              <p className="text-sm leading-6 text-muted">{t('customer.manageBusiness', { business: selectedBusiness?.businessName ?? '' })}</p>
             </div>
           </div>
         </header>
@@ -790,7 +800,7 @@ export default function CustomersPage() {
           <div className="flex flex-col gap-4 p-4 sm:p-5">
             {/* Section Header with Add button */}
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-lg font-semibold text-forest">All customers</h2>
+              <h2 className="text-lg font-semibold text-forest">{t('customer.all')}</h2>
               <Button
                 ref={addCustomerTrigger}
                 type="button"
@@ -800,7 +810,7 @@ export default function CustomersPage() {
                 onClick={openCreateCustomer}
               >
                 <Plus className="h-4 w-4 mr-2" aria-hidden="true" />
-                Add customer
+                {t('customer.add')}
               </Button>
             </div>
 
@@ -809,7 +819,7 @@ export default function CustomersPage() {
               value={customerSearch}
               onChange={updateSearch}
               onClear={clearSearch}
-              placeholder="Search by customer name or phone"
+              placeholder={t('customer.searchPlaceholder')}
               autoFocus={!customers.length && !customerEditor && !deleteTarget}
             />
 
@@ -819,7 +829,7 @@ export default function CustomersPage() {
 
               {mutationUncertain && (
                 <MutationWarning
-                  message={customerNotice}
+                  message={customerNotice || 'customer.mutationUncertain'}
                   onRefresh={() => void loadCustomers()}
                   onAcknowledge={acknowledgeUncertainMutation}
                   disabled={mutationPending}
