@@ -7,10 +7,15 @@ COPY package.json package-lock.json ./
 COPY backend/package.json backend/package.json
 COPY frontend/package.json frontend/package.json
 
-# node:22-slim ships no libssl. Prisma's query engine links against it and
-# `prisma generate` picks the engine build by probing for libssl.so.3.
-RUN apt-get update \
-  && apt-get install -y --no-install-recommends libssl3 openssl \
+# node:22-slim ships neither ca-certificates nor libssl. Prisma's query engine
+# links against libssl, and `prisma generate` picks the engine build by probing
+# /usr/lib/*-linux-gnu for libssl.so.*, so both must be present before generate.
+# Seed apt's trust store from Node's bundled roots, then use Debian over HTTPS.
+RUN mkdir -p /etc/ssl/certs \
+  && node -e 'require("fs").writeFileSync("/etc/ssl/certs/ca-certificates.crt", require("tls").rootCertificates.join("\n"))' \
+  && sed -i 's|http://deb.debian.org|https://deb.debian.org|g; s|http://security.debian.org|https://security.debian.org|g' /etc/apt/sources.list.d/debian.sources \
+  && apt-get update \
+  && apt-get install -y --no-install-recommends ca-certificates libssl3 openssl \
   && rm -rf /var/lib/apt/lists/*
 
 RUN npm ci --workspace backend
