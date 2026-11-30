@@ -3,10 +3,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { ArrowLeft, ArrowRight, Users, CreditCard, TrendingUp, List, Filter } from 'lucide-react';
+import { ArrowRight, Users, CreditCard, TrendingUp, ReceiptText } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
+import { PageHeader } from '@/components/layout/page-header';
 import { useAuth } from '@/components/auth/auth-provider';
 import { apiClient, ApiError } from '@/lib/api-client';
 import { formatInrAmount, readInrAmount } from '@/lib/inr';
@@ -131,22 +132,27 @@ function TransactionRows({ transactions, customerLedger = false }: {
   const { language, t } = useLanguage();
 
   return (
-    <ul className="space-y-3" role="list">
+    <ul className="space-y-2" role="list">
       {transactions.map(transaction => (
-        <li key={transaction.id} className="flex flex-col items-stretch justify-between gap-2 rounded-lg border border-forest/10 p-3 sm:flex-row sm:items-center">
-          <div className="min-w-0 break-words">
+        <li key={transaction.id} className="flex min-w-0 flex-col gap-2 rounded-lg border border-forest/10 bg-white p-3 transition-colors hover:border-forest/20 sm:flex-row sm:items-center sm:gap-4">
+          <div className="flex min-w-0 flex-1 items-start gap-3">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-beige-light text-forest" aria-hidden="true">
+              <ReceiptText className="h-4 w-4" />
+            </div>
+            <div className="min-w-0 break-words">
             {customerLedger ? (
               <p className="text-sm font-semibold text-forest">{transaction.description || t('common.transaction')}</p>
             ) : (
               <p className="text-sm font-semibold text-forest">{transaction.customer?.name || t('common.general')}</p>
             )}
-            <p className="text-xs text-muted">
+            <p className="mt-0.5 text-xs leading-5 text-muted">
               {!customerLedger && `${transaction.description || t('common.transaction')} • `}
               {formatDisplayDate(transaction.createdAt, language)}
             </p>
+            </div>
           </div>
-          <div className="max-w-full shrink-0 text-left sm:max-w-[50%] sm:text-right">
-            <p className={`text-xs font-bold [overflow-wrap:anywhere] sm:text-sm ${transaction.status === 'VOIDED' ? 'text-muted line-through decoration-muted' : 'text-forest'}`}>
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 sm:min-w-[180px] sm:flex-col sm:items-end sm:justify-center">
+            <p className={`text-base font-bold leading-6 [overflow-wrap:anywhere] ${transaction.status === 'VOIDED' ? 'text-muted line-through decoration-muted' : 'text-forest'}`}>
               {formatInrAmount(transaction.amount)}
             </p>
             <p className={`mt-0.5 inline-block max-w-full rounded-full px-2 text-xs font-medium ${
@@ -172,7 +178,7 @@ function LedgerSection({ id, title, onClose, children }: { id: string; title: st
     <section
       id={id}
       aria-labelledby={`${id}-title`}
-      className="space-y-3 rounded-lg border border-forest/10 bg-beige-light p-3"
+      className="space-y-3 rounded-lg border border-forest/10 bg-beige-light p-4 sm:p-5"
       onKeyDown={event => {
         if (event.key !== 'Escape') return;
         event.preventDefault();
@@ -217,81 +223,65 @@ export default function CustomerDetailPage() {
 
   return (
     <div className="min-w-0 space-y-5 sm:space-y-7">
-        <div className="flex min-w-0 flex-col items-start gap-1.5 sm:flex-row sm:items-center sm:gap-4">
-          <Link
-            href={backHref}
-            className="inline-flex min-h-11 max-w-full shrink-0 items-center gap-2 text-sm font-medium text-forest underline underline-offset-4 hover:text-forest-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
-            aria-label={t('common.backToCustomers')}
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            {t('common.backToCustomers')}
-          </Link>
-          <h1 className="min-w-0 break-words text-[clamp(1.5rem,4vw,2rem)] font-bold leading-tight tracking-tight text-forest">{ledger?.name || t('transaction.customer')}</h1>
-        </div>
+      <PageHeader
+        title={ledger?.name || t('transaction.customer')}
+        description={t('ledger.description', { business: selectedBusiness?.businessName ?? t('nav.user') })}
+        backHref={backHref}
+        backLabel={t('common.backToCustomers')}
+      />
 
-        <ScrollReveal className="grid min-w-0 grid-cols-1 gap-3 min-[375px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-5">
-          <Card>
-            <CardHeader className="items-center justify-between space-y-0 px-2 pb-2 text-center sm:px-4">
-              <h3 className="flex min-h-10 items-center text-sm font-medium tracking-tight text-muted">{t('ledger.outstanding')}</h3>
-              <div className="h-9 w-9 rounded-md flex items-center justify-center text-forest bg-beige"><CreditCard className="h-5 w-5" /></div>
-            </CardHeader>
-            <CardContent className="px-1 text-center">
-              {state.status === 'loading' ? (
-                <div aria-hidden="true" className="flex h-8 items-center justify-center">
-                  <span className="h-4 w-16 max-w-[80%] rounded-full bg-forest/10" />
-                </div>
-              ) : ledger ? (
-                <p className="font-bold leading-8 text-forest [overflow-wrap:anywhere] text-2xl min-[375px]:max-sm:text-[clamp(1rem,4vw,1.25rem)]">
-                  {formatInrAmount(ledger.outstandingBalance)}
-                </p>
-              ) : (
-                <p className="font-bold leading-8 text-forest">—</p>
-              )}
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="items-center justify-between space-y-0 px-2 pb-2 text-center sm:px-4">
-              <h3 className="flex min-h-10 items-center text-sm font-medium tracking-tight text-muted">{t('ledger.totalTransactions')}</h3>
-              <div className="h-9 w-9 rounded-md flex items-center justify-center text-purple bg-purple/5"><TrendingUp className="h-5 w-5" /></div>
-            </CardHeader>
-            <CardContent className="px-1 text-center">
-              {state.status === 'loading' ? (
-                <div aria-hidden="true" className="flex h-8 items-center justify-center">
-                  <span className="h-4 w-16 max-w-[80%] rounded-full bg-forest/10" />
-                </div>
-              ) : ledger ? (
-                <p className="font-bold leading-8 text-forest [overflow-wrap:anywhere] text-2xl min-[375px]:max-sm:text-[clamp(1rem,4vw,1.25rem)]">
-                  {ledger.transactions.length}
-                </p>
-              ) : (
-                <p className="font-bold leading-8 text-forest">—</p>
-              )}
-            </CardContent>
-          </Card>
-        </ScrollReveal>
-
-        <ScrollReveal delay={0.05} className="rounded-xl border border-forest/10 bg-white p-4 sm:p-5 shadow-soft">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-lg bg-purple/10 flex items-center justify-center">
-                <List className="h-5 w-5 text-purple" aria-hidden="true" />
-              </div>
-              <div>
-                <h3 className="text-lg font-semibold text-forest">{t('ledger.quickActions')}</h3>
-                <p className="text-xs text-muted">{t('ledger.navigateDetailed')}</p>
-              </div>
+      <ScrollReveal className="surface-card p-4 sm:p-5">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+          <div className="flex min-w-0 items-start gap-3">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-purple/10 text-purple">
+              <Users className="h-5 w-5" aria-hidden="true" />
             </div>
-            <Link
-              href={transactionsHref}
-              className="inline-flex items-center gap-1.5 min-h-11 px-4 rounded-lg border border-forest/20 bg-white text-sm font-medium text-forest hover:bg-beige-light hover:border-forest/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest transition-colors"
-            >
-              <Filter className="h-4 w-4" aria-hidden="true" />
-              {t('transaction.viewAll')}
-            </Link>
+            <div className="min-w-0">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted">{t('ledger.title')}</p>
+              <h2 className="mt-1 break-words text-2xl font-bold leading-8 text-forest">{ledger?.name || t('transaction.customer')}</h2>
+              <p className="mt-1 text-sm text-muted">{ledger?.phone || t('customer.noPhone')}</p>
+              {ledger && <p className="mt-1 text-xs text-muted">{t('ledger.customerId', { id: ledger.id })}</p>}
+            </div>
           </div>
-        </ScrollReveal>
+          <div className="grid w-full gap-3 sm:grid-cols-2 lg:w-auto lg:min-w-[340px]">
+            <div className="rounded-xl border border-purple/25 bg-purple/5 p-4">
+              <div className="flex items-center gap-2 text-muted">
+                <CreditCard className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <p className="text-xs font-medium">{t('ledger.outstanding')}</p>
+              </div>
+              {state.status === 'loading' ? (
+                <div aria-hidden="true" className="mt-2 h-8 w-28 animate-pulse rounded bg-forest/10" />
+              ) : (
+                <p className="mt-2 break-words text-2xl font-bold leading-8 text-forest sm:text-3xl">
+                  {ledger ? formatInrAmount(ledger.outstandingBalance) : '—'}
+                </p>
+              )}
+            </div>
+            <div className="rounded-xl border border-forest/10 bg-beige-light p-4">
+              <div className="flex items-center gap-2 text-muted">
+                <TrendingUp className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <p className="text-xs font-medium">{t('ledger.totalTransactions')}</p>
+              </div>
+              {state.status === 'loading' ? (
+                <div aria-hidden="true" className="mt-2 h-8 w-16 animate-pulse rounded bg-forest/10" />
+              ) : (
+                <p className="mt-2 text-2xl font-bold leading-8 text-forest sm:text-3xl">{ledger?.transactions.length ?? '—'}</p>
+              )}
+            </div>
+          </div>
+        </div>
+        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-forest/10 pt-4">
+          <Link
+            href={transactionsHref}
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-control bg-purple px-4 text-sm font-semibold text-forest-dark transition-colors hover:bg-purple-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+          >
+            {t('ledger.viewAllTransactions')}
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        </div>
+      </ScrollReveal>
 
-        <ScrollReveal delay={0.1} className="rounded-lg border border-forest/10 bg-white p-5 shadow-soft">
+        <ScrollReveal delay={0.1} className="surface-card p-4 sm:p-5">
           <CardHeader className="px-0 pt-0">
             <div className="flex flex-wrap items-center justify-between gap-x-3">
               <CardTitle tabIndex={-1} className="text-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest">{t('ledger.history')}</CardTitle>
@@ -314,13 +304,6 @@ export default function CustomerDetailPage() {
               <PanelError panel={t('ledger.title')} retry={load} />
             ) : ledger ? (
               <>
-                <div className="space-y-1 [overflow-wrap:anywhere] mb-4">
-                  <p className="text-lg font-semibold text-forest">{ledger.name}</p>
-                  {ledger.phone && <p className="text-sm text-muted">{ledger.phone}</p>}
-                  <p className="text-xs text-muted">{t('ledger.customerId', { id: ledger.id })}</p>
-                  <p className="text-sm text-muted">{t('ledger.outstanding')}</p>
-                  <strong className="block text-[clamp(0.75rem,4vw,1.125rem)] text-forest [overflow-wrap:anywhere]">{formatInrAmount(ledger.outstandingBalance)}</strong>
-                </div>
                 {ledger.transactions.length > 0 ? (
                   <>
                     <p className="text-xs text-muted">{t('ledger.entriesReturned', { count: ledger.transactions.length })}</p>

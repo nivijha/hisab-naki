@@ -1,11 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
-import { ArrowLeft, Filter, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { Filter, ChevronLeft, ChevronRight, X, ReceiptText } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
+import { PageHeader } from '@/components/layout/page-header';
 import { DashboardAccessBoundary } from '@/components/auth/dashboard-access-boundary';
 import { useAuth } from '@/components/auth/auth-provider';
 import { apiClient, ApiError } from '@/lib/api-client';
@@ -129,25 +129,24 @@ function TransactionRow({ transaction }: { transaction: Transaction }) {
   return (
     <li
       key={transaction.id}
-      className="group flex min-w-0 flex-col items-stretch gap-3 rounded-[12px] border border-forest/5 bg-white p-4 shadow-sm transition-shadow hover:shadow-md sm:flex-row sm:items-center"
-      style={{ cursor: 'default' }}
+      className="flex min-w-0 flex-col gap-3 rounded-[12px] border border-forest/10 bg-white p-3.5 shadow-sm transition-colors hover:border-forest/20 sm:flex-row sm:items-center sm:gap-4"
     >
-      <div className="min-w-0 flex-1 break-words">
-        <p className="text-sm font-semibold leading-5 text-forest">{transaction.customer?.name || t('transaction.general')}</p>
-        <p className="mt-1 text-xs leading-5 text-muted [overflow-wrap:anywhere]">
-          {transaction.description || t('transaction.descriptionFallback')} • {formatDisplayDate(transaction.createdAt, language)}
-        </p>
+      <div className="flex min-w-0 flex-1 items-start gap-3">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-beige-light text-forest" aria-hidden="true">
+          <ReceiptText className="h-4 w-4" />
+        </div>
+        <div className="min-w-0 break-words">
+          <p className="text-sm font-semibold leading-5 text-forest">{transaction.customer?.name || t('transaction.general')}</p>
+          <p className="mt-0.5 text-xs leading-5 text-muted [overflow-wrap:anywhere]">{transaction.description || t('transaction.descriptionFallback')}</p>
+          <p className="mt-0.5 text-xs leading-5 text-muted">{formatDisplayDate(transaction.createdAt, language)}</p>
+        </div>
       </div>
-      <div className="flex min-w-0 max-w-full flex-col items-stretch justify-between gap-2 sm:max-w-[45%] sm:shrink-0 sm:flex-row sm:items-end sm:text-right">
-        <div className="flex items-center justify-between gap-3">
-          <p className={`text-base font-bold [overflow-wrap:anywhere] sm:text-lg ${amountColor}`}>
-            {formatInrAmount(transaction.amount)}
-          </p>
-          <TransactionTypeBadge type={transaction.type} status={transaction.status} />
-        </div>
-        <div className="flex items-center justify-end gap-2 text-xs text-muted">
-          <span>ID: {transaction.id.slice(0, 8)}…</span>
-        </div>
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 sm:min-w-[190px] sm:flex-col sm:items-end sm:justify-center">
+        <p className={`text-base font-bold leading-6 [overflow-wrap:anywhere] sm:text-lg ${amountColor}`}>
+          {formatInrAmount(transaction.amount)}
+        </p>
+        <TransactionTypeBadge type={transaction.type} status={transaction.status} />
+        <span className="text-xs text-muted">{t('common.id')}: {transaction.id.slice(0, 8)}…</span>
       </div>
     </li>
   );
@@ -462,29 +461,19 @@ function TransactionHistoryPage() {
 
   return (
     <DashboardAccessBoundary>
-      <div className="mx-auto w-full max-w-[1200px] min-w-0 space-y-6 px-4 py-6 sm:space-y-8 sm:px-6 sm:py-8">
-        <header className="flex min-w-0 flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex min-w-0 flex-col items-start gap-2">
-            <Link
-              href="/dashboard"
-              className="inline-flex min-h-11 max-w-full shrink-0 items-center gap-2 text-sm font-medium text-forest underline underline-offset-4 hover:text-forest-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
-              aria-label={t('transaction.backToDashboard')}
-            >
-              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              {t('transaction.backToDashboard')}
-            </Link>
-            <div className="flex min-w-0 flex-col items-start gap-1">
-              <h1 className="min-w-0 break-words text-[clamp(1.5rem,4vw,2rem)] font-bold leading-tight tracking-tight text-forest">{t('transaction.history')}</h1>
-              <p className="text-sm leading-6 text-muted">{t('transaction.reviewManage')}</p>
-            </div>
-          </div>
-          {history && history.total !== undefined && (
-            <div className="flex min-h-10 items-center gap-2 rounded-full bg-forest/5 px-3 text-sm font-medium text-forest sm:ml-auto">
-              <span className="text-base font-bold">{history.total}</span>
+      <div className="min-w-0 space-y-6 sm:space-y-8">
+        <PageHeader
+          title={t('transaction.history')}
+          description={t('transaction.reviewManage')}
+          backHref="/dashboard"
+          backLabel={t('transaction.backToDashboard')}
+          actions={history && history.total !== undefined ? (
+            <span className="ui-badge ui-badge--neutral min-h-10 gap-1.5 px-3 text-sm">
+              <strong className="font-bold">{history.total}</strong>
               <span className="text-muted">{t('transaction.count')}</span>
-            </div>
-          )}
-        </header>
+            </span>
+          ) : undefined}
+        />
 
         <ScrollReveal className="min-w-0 rounded-[14px] border border-forest/10 bg-white shadow-card">
           <div className="px-4 py-4 sm:px-5 sm:py-4 border-b border-forest/10">

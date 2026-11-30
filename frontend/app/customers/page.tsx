@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Plus, Search, X, Users, Edit, Trash2, Eye } from 'lucide-react';
+import { ArrowRight, Plus, Search, X, Users, Edit, Trash2, Eye } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { PageHeader } from '@/components/layout/page-header';
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
 import { DashboardAccessBoundary } from '@/components/auth/dashboard-access-boundary';
 import { useAuth } from '@/components/auth/auth-provider';
@@ -192,41 +193,39 @@ function CustomerCard({
   return (
     <Link
       href={`/customers/${customer.id}`}
-      className="block rounded-lg border border-forest/10 bg-white transition-colors hover:bg-beige-light/50 focus-visible:outline-2 focus-visible:outline-forest focus-visible:outline-offset-2"
+      className="block rounded-lg border border-forest/10 bg-white p-3.5 transition-colors hover:border-forest/25 focus-visible:outline-2 focus-visible:outline-forest focus-visible:outline-offset-2 sm:p-4"
       onClick={(e: React.MouseEvent<HTMLAnchorElement>) => {
         if (e.currentTarget === e.target) return;
         e.preventDefault();
       }}
     >
-      <div className="p-4 sm:p-5">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0 flex-1 space-y-2">
-            <div className="flex items-start justify-between gap-3">
+      <div>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
               <div className="min-w-0">
-                <p className="font-semibold text-forest text-base leading-snug break-words">{customer.name}</p>
+                <p className="min-w-0 break-words text-base font-semibold leading-6 text-forest">{customer.name}</p>
                 {duplicate && <p className="mt-0.5 text-xs text-muted">{t('customer.duplicateId', { id: customer.id })}</p>}
               </div>
-              <span className="shrink-0 whitespace-nowrap rounded-full bg-purple/10 px-2.5 py-0.5 text-xs font-semibold text-forest">
+              <span className="ui-badge ui-badge--accent shrink-0">
                 {t('customer.transactionCount', { count: customer.transactionCount })}
               </span>
             </div>
 
-            <p className="text-sm text-muted break-words">{customer.phone || t('customer.noPhone')}</p>
-
-            <div className="flex items-baseline gap-1.5">
-              <span className={`font-bold text-forest [overflow-wrap:anywhere] ${outstanding.length > 14 ? 'text-[clamp(0.875rem,2.5vw,1.125rem)]' : 'text-lg'}`}>
-                {outstanding}
-              </span>
-              <span className="text-xs text-muted">{t('customer.outstanding')}</span>
-            </div>
+            <p className="mt-0.5 break-words text-sm text-muted">{customer.phone || t('customer.noPhone')}</p>
           </div>
-
-          <div className="flex flex-col gap-2 shrink-0 sm:flex-row">
+          <div className="min-w-0 sm:min-w-[150px] sm:text-right">
+            <p className="text-xs text-muted">{t('customer.outstanding')}</p>
+            <p className={`font-bold leading-6 text-forest [overflow-wrap:anywhere] ${outstanding.length > 14 ? 'text-[clamp(0.875rem,2.5vw,1.125rem)]' : 'text-lg'}`}>
+              {outstanding}
+            </p>
+          </div>
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-forest/10 pt-3">
             <Button
               type="button"
-              variant="outline"
               size="sm"
-              className="w-full sm:w-auto min-w-[100px] justify-center gap-1.5"
+              className="min-w-[118px] gap-1.5"
               disabled={disabled}
               onClick={e => { e.preventDefault(); e.stopPropagation(); onViewLedger(); }}
             >
@@ -237,7 +236,7 @@ function CustomerCard({
               type="button"
               variant="secondary"
               size="sm"
-              className="w-full sm:w-auto min-w-[80px] justify-center gap-1.5"
+              className="min-w-[88px] gap-1.5"
               disabled={disabled}
               onClick={e => { e.preventDefault(); e.stopPropagation(); onEdit(); }}
             >
@@ -248,14 +247,13 @@ function CustomerCard({
               type="button"
               variant="destructive"
               size="sm"
-              className="w-full sm:w-auto min-w-[80px] justify-center gap-1.5"
+              className="min-w-[88px] gap-1.5"
               disabled={disabled}
               onClick={e => { e.preventDefault(); e.stopPropagation(); onDelete(); }}
             >
               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
               {t('customer.delete')}
             </Button>
-          </div>
         </div>
       </div>
     </Link>
@@ -776,24 +774,28 @@ export default function CustomersPage() {
 
   return (
     <DashboardAccessBoundary>
-      <div className="mx-auto w-full max-w-[1200px] min-w-0 space-y-6 px-4 py-6 sm:space-y-8 sm:px-6 sm:py-8">
-        {/* Page Header */}
-        <header className="flex min-w-0 flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex min-w-0 flex-col items-start gap-2">
-            <Link
-              href="/dashboard"
-              className="inline-flex min-h-11 max-w-full shrink-0 items-center gap-2 text-sm font-medium text-forest underline underline-offset-4 hover:text-forest-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
-              aria-label={t('customer.backToDashboard')}
-            >
-              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              {t('customer.backToDashboard')}
-            </Link>
-            <div className="flex min-w-0 flex-col items-start gap-1">
-              <h1 className="min-w-0 break-words text-[clamp(1.5rem,4vw,2rem)] font-bold leading-tight tracking-tight text-forest">{t('customer.pageTitle')}</h1>
-              <p className="text-sm leading-6 text-muted">{t('customer.manageBusiness', { business: selectedBusiness?.businessName ?? '' })}</p>
+      <div className="min-w-0 space-y-6 sm:space-y-8">
+        <PageHeader
+          title={t('customer.pageTitle')}
+          description={t('customer.manageBusiness', { business: selectedBusiness?.businessName ?? '' })}
+          backHref="/dashboard"
+          backLabel={t('customer.backToDashboard')}
+          actions={
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="ui-badge ui-badge--neutral min-h-10 gap-1.5 px-3 text-sm">
+                <strong className="font-bold">{customers.length}</strong>
+                <span className="text-muted">{t('customer.count')}</span>
+              </span>
+              <Link
+                href="/transactions"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-control border border-forest/15 bg-white px-3 text-sm font-medium text-forest transition-colors hover:border-forest/35 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+              >
+                {t('transaction.viewAll')}
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
             </div>
-          </div>
-        </header>
+          }
+        />
 
         {/* Customer Overview Section */}
         <ScrollReveal className="min-w-0 rounded-[14px] border border-forest/10 bg-white shadow-card">
@@ -824,7 +826,7 @@ export default function CustomersPage() {
             />
 
             {/* Content */}
-            <div className="mt-4 space-y-3">
+            <div className="space-y-3">
               <NoticeBanner message={customerNotice} error={customerNoticeError} onDismiss={() => setCustomerNotice('')} />
 
               {mutationUncertain && (
@@ -868,7 +870,8 @@ export default function CustomersPage() {
               {customerState.status === 'error' && !customers.length && <ErrorState retry={loadCustomers} />}
 
               {customers.length > 0 && filteredCustomers.length > 0 && (
-                filteredCustomers.map(customer => {
+                <ul className="space-y-2" role="list">
+                {filteredCustomers.map(customer => {
                   const duplicate = (customerNameCounts.get(customer.name.trim().toLowerCase()) ?? 0) > 1;
                   return (
                     <CustomerCard
@@ -881,7 +884,8 @@ export default function CustomersPage() {
                       disabled={isMutating}
                     />
                   );
-                })
+                })}
+                </ul>
               )}
 
               {customers.length > 0 && filteredCustomers.length === 0 && <NoResultsState />}

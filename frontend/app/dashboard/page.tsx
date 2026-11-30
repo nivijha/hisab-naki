@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import Link from 'next/link';
-import { Mic, Clock, TrendingUp, CreditCard, Users, IndianRupee, X, HelpCircle, ArrowRight, List } from 'lucide-react';
+import { Mic, Clock, TrendingUp, CreditCard, Users, IndianRupee, X, HelpCircle, ArrowRight, List, ReceiptText } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { PageHeader } from '@/components/layout/page-header';
 import { ScrollReveal } from '@/components/ui/scroll-reveal';
 import { useAuth } from '@/components/auth/auth-provider';
 import { useLanguage, type TranslationKey } from '@/lib/i18n/language';
@@ -235,10 +236,14 @@ function normalizeCustomerLedger(value: unknown): CustomerLedger | null {
 function TransactionRows({ transactions, customerLedger = false, onViewDetails, language = 'en' }: { transactions: Transaction[]; customerLedger?: boolean; onViewDetails?: (id: string, opener: HTMLButtonElement) => void; language?: 'en' | 'hi'; }) {
   const { t } = useLanguage();
   return (
-    <ul className="divide-y divide-forest/10" role="list">
+    <ul className="space-y-2" role="list">
       {transactions.map(transaction => (
-        <li key={transaction.id} className="flex min-w-0 flex-col items-stretch justify-between gap-3 py-3 first:pt-1 sm:flex-row sm:items-center">
-          <div className="min-w-0 flex-1 break-words">
+        <li key={transaction.id} className="flex min-w-0 flex-col gap-2 rounded-lg border border-forest/10 bg-white p-3 transition-colors hover:border-forest/20 sm:flex-row sm:items-center sm:gap-4">
+          <div className="flex min-w-0 flex-1 items-start gap-3">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-beige-light text-forest" aria-hidden="true">
+              <ReceiptText className="h-4 w-4" />
+            </div>
+            <div className="min-w-0 break-words">
             {customerLedger ? (
               <p className="text-sm font-semibold leading-5 text-forest">{transaction.description || t('common.transaction')}</p>
             ) : (
@@ -248,9 +253,10 @@ function TransactionRows({ transactions, customerLedger = false, onViewDetails, 
               {!customerLedger && `${transaction.description || t('common.transaction')} • `}
               {formatDate(transaction.createdAt, language)}
             </p>
+            </div>
           </div>
-          <div className="max-w-full shrink-0 text-left sm:max-w-[50%] sm:text-right">
-            <p className={`text-xs font-bold [overflow-wrap:anywhere] sm:text-sm ${transaction.status === 'VOIDED' ? 'text-muted line-through decoration-muted' : 'text-forest'}`}>
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 sm:min-w-[180px] sm:flex-col sm:items-end sm:justify-center">
+            <p className={`text-base font-bold leading-6 [overflow-wrap:anywhere] ${transaction.status === 'VOIDED' ? 'text-muted line-through decoration-muted' : 'text-forest'}`}>
               {formatInrAmount(transaction.amount)}
             </p>
             <p className={`mt-0.5 inline-block max-w-full rounded-full px-2 text-xs font-medium ${
@@ -1138,19 +1144,38 @@ export default function DashboardPage() {
   ) : null;
 
 return (<div className="min-w-0 space-y-6 sm:space-y-8">
-      <header className="flex min-w-0 flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex min-w-0 flex-col items-start gap-2">
-          <p className="mb-1 text-xs font-semibold uppercase tracking-[0.16em] text-muted">{t('dashboard.dailyLedger')}</p>
-          <h1 className="text-[clamp(1.75rem,4vw,2.25rem)] font-bold leading-tight tracking-tight text-forest">{selectedBusiness?.businessName || summary?.businessName || t('nav.dashboard')}</h1>
-          <p className="text-sm leading-6 text-muted">{t('dashboard.subtitle')}</p>
+      <PageHeader
+        eyebrow={t('dashboard.dailyLedger')}
+        title={selectedBusiness?.businessName || summary?.businessName || t('nav.dashboard')}
+        description={t('dashboard.subtitle')}
+      />
+
+      <ScrollReveal className="surface-card p-4 sm:p-5">
+        <div className="flex flex-col gap-3 border-b border-forest/10 pb-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-beige text-forest" aria-hidden="true">
+                <Mic className="h-4 w-4" />
+              </span>
+              <h2 id="voice-input" className="text-lg font-semibold text-forest">{t('dashboard.voiceInput')}</h2>
+            </div>
+            <p className="mt-1 text-sm text-muted">{t('dashboard.voiceInstructions')}</p>
+          </div>
+          <Button
+            ref={manualEntryTrigger}
+            type="button"
+            variant="outline"
+            size="sm"
+            className="shrink-0"
+            onClick={() => manualEntryOpen ? cancelManualEntry() : startManualEntry()}
+            aria-expanded={manualEntryOpen}
+            aria-controls={manualEntryOpen ? 'manual-entry' : undefined}
+          >
+            {manualEntryOpen ? t('dashboard.close') : t('dashboard.manualEntry')}
+          </Button>
         </div>
-      </header>
-
-      <ScrollReveal className="min-w-0 rounded-[14px] border border-forest/10 bg-white p-4 shadow-card sm:p-5">
         <div className="text-center">
-          <h2 id="voice-input" className="sr-only">{t('dashboard.voiceInput')}</h2>
-
-          <div className="relative flex flex-col items-center gap-3">
+          <div className="relative mt-4 flex flex-col items-center gap-3">
             <button
                 type="button"
                 onClick={startVoiceCapture}
@@ -1169,7 +1194,7 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                 className={`voice-mic-button ${voicePhase === 'listening' ? 'is-listening' : ''} ${voicePhase === 'processing' ? 'is-processing' : ''} ${voicePhase === 'preview' ? 'has-preview' : ''} ${voicePhase === 'error' ? 'has-error' : ''} ${voicePhase === 'starting' ? 'is-starting' : ''}`}
               >
                 <span className="mic-motion flex h-full w-full items-center justify-center">
-                  <Mic aria-hidden="true" className="h-10 w-10" fill="none" />
+                  <Mic aria-hidden="true" className="h-8 w-8" fill="none" />
                 </span>
               </button>
               {voicePhase === 'idle' && (
@@ -1235,22 +1260,22 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
             <p className="mt-1 [overflow-wrap:anywhere] text-sm text-forest">{voiceTranscript}</p>
           </div>}
 
-          <div className="mx-auto mt-4 max-w-3xl rounded-[14px] border border-forest/10 bg-beige-light p-3 text-left sm:p-4">
-            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted">{t('dashboard.tryExample')}</p>
-            <ul className="mt-2 grid gap-2 sm:grid-cols-2" role="list">
-              <li className="flex min-h-11 items-center gap-2 rounded-[8px] border border-forest/10 bg-white px-3 py-2 text-sm leading-5 text-forest">
+          <div className="mt-4 border-t border-forest/10 pt-4 text-left">
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted">{t('dashboard.tryExample')}</p>
+            <ul className="mt-2 flex flex-wrap gap-2" role="list">
+              <li className="inline-flex min-h-11 items-center gap-2 rounded-control border border-forest/10 bg-beige-light px-3 py-2 text-sm leading-5 text-forest">
                 <Mic className="h-4 w-4 shrink-0 text-purple" aria-hidden="true" />
                 {t('dashboard.example1')}
               </li>
-              <li className="flex min-h-11 items-center gap-2 rounded-[8px] border border-forest/10 bg-white px-3 py-2 text-sm leading-5 text-forest">
+              <li className="inline-flex min-h-11 items-center gap-2 rounded-control border border-forest/10 bg-beige-light px-3 py-2 text-sm leading-5 text-forest">
                 <Mic className="h-4 w-4 shrink-0 text-purple" aria-hidden="true" />
                 {t('dashboard.example2')}
               </li>
-              <li className="flex min-h-11 items-center gap-2 rounded-[8px] border border-forest/10 bg-white px-3 py-2 text-sm leading-5 text-forest">
+              <li className="inline-flex min-h-11 items-center gap-2 rounded-control border border-forest/10 bg-beige-light px-3 py-2 text-sm leading-5 text-forest">
                 <Mic className="h-4 w-4 shrink-0 text-purple" aria-hidden="true" />
                 {t('dashboard.example3')}
               </li>
-              <li className="flex min-h-11 items-center gap-2 rounded-[8px] border border-forest/10 bg-white px-3 py-2 text-sm leading-5 text-forest">
+              <li className="inline-flex min-h-11 items-center gap-2 rounded-control border border-forest/10 bg-beige-light px-3 py-2 text-sm leading-5 text-forest">
                 <Mic className="h-4 w-4 shrink-0 text-purple" aria-hidden="true" />
                 {t('dashboard.example4')}
               </li>
@@ -1743,9 +1768,6 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                 </Link>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <Button ref={manualEntryTrigger} type="button" variant="link" size="sm" className="px-0 underline shrink-0" aria-expanded={manualEntryOpen} aria-controls={manualEntryOpen ? 'manual-entry' : undefined} onClick={() => manualEntryOpen ? cancelManualEntry() : startManualEntry()}>
-                  {manualEntryOpen ? t('dashboard.close') : t('dashboard.manualEntry')}
-                </Button>
                 <Button
                   ref={historyTrigger}
                   type="button"

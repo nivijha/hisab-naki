@@ -78,17 +78,17 @@ export default function ProfilePage() {
 
   if (loading) {
     return (
-      <div className="mx-auto w-full max-w-3xl space-y-4">
+      <div className="mx-auto w-full max-w-3xl space-y-6 sm:space-y-8">
         <PageHeader title={t('profile.title')} description={t('profile.subtitle')} />
         <Card>
-          <div className="p-4">
+          <div className="p-5 sm:p-6">
             <p role="status" className="sr-only">{t('profile.loading')}</p>
-            <div aria-hidden="true" className="animate-pulse space-y-4">
+            <div aria-hidden="true" className="animate-pulse space-y-5">
               <div className="space-y-2">
                 <div className="h-3.5 w-28 rounded bg-beige-dark" />
                 <div className="h-11 w-full rounded-control bg-beige-light" />
               </div>
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
                   <div className="h-3.5 w-20 rounded bg-beige-dark" />
                   <div className="h-11 w-full rounded-control bg-beige-light" />
@@ -107,15 +107,15 @@ export default function ProfilePage() {
 
   if (!profile) {
     return (
-      <div className="mx-auto w-full max-w-3xl space-y-4">
+      <div className="mx-auto w-full max-w-3xl space-y-6 sm:space-y-8">
         <PageHeader title={t('profile.title')} description={t('profile.subtitle')} />
         <Card>
-          <div className="p-4 text-center">
+          <div className="p-6 text-center sm:p-8">
             <h2 className="text-lg font-semibold text-forest sm:text-xl">{t('profile.errorTitle')}</h2>
             <p role="alert" className="mx-auto mt-2 max-w-md text-sm text-muted">
               {errorMessage ?? t('profile.errorDescription')}
             </p>
-            <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:justify-center">
+            <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-center">
               <Button type="button" onClick={() => setReloadKey((value) => value + 1)} className="w-full sm:w-auto">
                 {t('profile.retry')}
               </Button>
@@ -138,7 +138,7 @@ export default function ProfilePage() {
   ];
 
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-4">
+    <div className="mx-auto w-full max-w-3xl space-y-6 sm:space-y-8">
       <PageHeader title={t('profile.title')} description={t('profile.subtitle')} />
 
       <Card>
@@ -146,7 +146,7 @@ export default function ProfilePage() {
           <CardTitle>{t('profile.personalInfo')}</CardTitle>
           <CardDescription>{t('profile.infoDescription')}</CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="space-y-5">
           <div>
             <label htmlFor="profile-display-name" className="field-label">{t('profile.displayName')}</label>
             <input
@@ -159,7 +159,7 @@ export default function ProfilePage() {
             <p className="field-hint">{t('profile.displayNameHint')}</p>
           </div>
 
-          <div className={profile.phone ? 'grid gap-4 sm:grid-cols-2' : 'grid gap-4'}>
+          <div className={profile.phone ? 'grid gap-5 sm:grid-cols-2' : 'grid gap-5'}>
             <div>
               <label htmlFor="profile-email" className="field-label">{t('profile.email')}</label>
               <input
@@ -232,7 +232,7 @@ export default function ProfilePage() {
           <CardDescription>{t('profile.accountActionsDescription')}</CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm text-muted">{t('profile.signOutDescription')}</p>
             <Button
               type="button"

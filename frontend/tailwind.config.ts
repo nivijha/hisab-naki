@@ -61,8 +61,10 @@ const config: Config = {
         xl: '28px',
       },
       boxShadow: {
+        control: '0 1px 2px rgba(24, 61, 50, 0.06)',
         soft: '0 18px 45px rgba(24, 61, 50, 0.10)',
-        card: '0 1px 3px 0 rgb(0 0 0 / 0.08), 0 1px 2px -1px rgb(0 0 0 / 0.04)',
+        card: '0 2px 8px rgba(24, 61, 50, 0.06), 0 12px 28px rgba(24, 61, 50, 0.06)',
+        dialog: '0 24px 60px rgba(14, 31, 25, 0.22)',
         forest: '0 20px 50px rgba(24, 61, 50, 0.18)',
       },
       fontFamily: {
