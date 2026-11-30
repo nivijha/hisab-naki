@@ -788,7 +788,7 @@ export default function CustomersPage() {
               </span>
               <Link
                 href="/transactions"
-                className="inline-flex min-h-10 items-center gap-1.5 rounded-control border border-forest/15 bg-white px-3 text-sm font-medium text-forest transition-colors hover:border-forest/35 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-control border border-forest/15 bg-white px-3 text-sm font-medium text-forest transition-colors hover:border-forest/35 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
               >
                 {t('transaction.viewAll')}
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />

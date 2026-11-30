@@ -73,7 +73,7 @@ export const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(
     return (
       <button
         ref={ref}
-        className={['inline-flex items-center justify-center rounded-sm text-sm font-medium transition-[color,background-color,border-color,transform] duration-200 ease-out hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple', sizes[size], variants[variant], className].filter(Boolean).join(' ')}
+        className={['inline-flex items-center justify-center rounded-sm text-sm font-medium transition-[color,background-color,border-color,transform] duration-200 ease-out hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest', sizes[size], variants[variant], className].filter(Boolean).join(' ')}
         {...props}
       />
     );

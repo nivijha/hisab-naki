@@ -106,6 +106,12 @@ export function Navbar() {
 
   return (
     <nav aria-label="Main navigation" onKeyDown={handleNavigationKeyDown} className="fixed inset-x-0 top-0 z-50 border-b border-beige/15 bg-forest">
+      <a
+        href="#main-content"
+        className="sr-only fixed left-4 top-4 z-[60] rounded-sm bg-beige px-4 py-3 font-semibold text-forest focus:not-sr-only focus:outline-2 focus:outline-offset-2 focus:outline-forest"
+      >
+        Skip to main content
+      </a>
       <div className="site-container">
         <div className="flex h-[72px] items-center justify-between">
           <Link href="/" className="flex min-h-11 items-center gap-3 text-beige" aria-label="HisabNaki home">

@@ -233,7 +233,7 @@ export default function CustomerDetailPage() {
       <ScrollReveal className="surface-card p-4 sm:p-5">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div className="flex min-w-0 items-start gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-purple/10 text-purple">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-purple/10 text-forest">
               <Users className="h-5 w-5" aria-hidden="true" />
             </div>
             <div className="min-w-0">

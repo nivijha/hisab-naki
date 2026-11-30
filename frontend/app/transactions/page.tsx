@@ -112,7 +112,7 @@ function TransactionTypeBadge({ type, status }: { type: Transaction['type']; sta
       </span>
     );
   }
-  const variant = type === 'PAYMENT' ? 'bg-purple/10 text-purple' : type === 'CREDIT' ? 'bg-beige text-forest' : type === 'SALE' ? 'bg-green-50 text-green-700' : 'bg-amber-50 text-amber-700';
+  const variant = type === 'PAYMENT' ? 'bg-purple/10 text-forest' : type === 'CREDIT' ? 'bg-beige text-forest' : type === 'SALE' ? 'bg-green-50 text-green-700' : 'bg-amber-50 text-amber-700';
   const label = t(type === 'PAYMENT' ? 'transaction.repays' : type === 'CREDIT' ? 'transaction.creditLabel' : type === 'SALE' ? 'transaction.saleLabel' : 'transaction.expenseLabel');
   return (
     <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${variant}`}>
@@ -164,7 +164,7 @@ function PanelError({ panel, retry, retained }: { panel: string; retry: () => vo
       <p role="status" className="text-forest">
         {t('common.retryPanel', { panel })}{retained && ` ${t('common.showingLastLoaded')}`}
       </p>
-      <Button type="button" variant="outline" size="sm" onClick={retry} className="min-h-10">
+      <Button type="button" variant="outline" size="sm" onClick={retry} className="min-h-11">
         {t('transaction.retry')}
       </Button>
     </div>
@@ -189,7 +189,7 @@ function EmptyState({ hasActiveFilters, onClearFilters }: { hasActiveFilters: bo
         )}
       </div>
       {hasActiveFilters && (
-        <Button type="button" variant="outline" size="sm" onClick={onClearFilters} className="min-h-10">
+        <Button type="button" variant="outline" size="sm" onClick={onClearFilters} className="min-h-11">
           <X className="h-4 w-4 mr-1.5" aria-hidden="true" />
           {t('transaction.clearFilters')}
         </Button>
@@ -250,7 +250,7 @@ function FilterSection({
       <div className="flex min-w-0 flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div className="flex min-w-0 items-center gap-2">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] bg-purple/10">
-            <Filter className="h-5 w-5 text-purple" aria-hidden="true" />
+            <Filter className="h-5 w-5 text-forest" aria-hidden="true" />
           </div>
           <div>
             <h2 className="text-base font-semibold text-forest">{t('transaction.filters')}</h2>
@@ -265,13 +265,13 @@ function FilterSection({
             onClick={() => setShowFilters(!showFilters)}
             aria-expanded={showFilters}
             aria-controls={showFilters ? 'transaction-filters' : undefined}
-            className="gap-1.5 min-h-10"
+            className="gap-1.5 min-h-11"
           >
             <Filter className="h-4 w-4" aria-hidden="true" />
             {showFilters ? t('transaction.hideFilters') : t('transaction.showFilters')}
           </Button>
           {hasActiveFilters && (
-            <Button type="button" variant="ghost" size="sm" onClick={handleResetFilters} className="gap-1.5 min-h-10">
+            <Button type="button" variant="ghost" size="sm" onClick={handleResetFilters} className="gap-1.5 min-h-11">
               <X className="h-4 w-4" aria-hidden="true" />
               {t('transaction.reset')}
             </Button>
@@ -371,12 +371,12 @@ function Pagination({
         size="sm"
         disabled={state.status !== 'success' || filters.page <= 1}
         onClick={() => handlePageChange(filters.page - 1)}
-        className="min-h-10 gap-1.5"
+        className="min-h-11 gap-1.5"
       >
         <ChevronLeft className="h-4 w-4" aria-hidden="true" />
         {t('common.previous')}
       </Button>
-      <span className="flex min-h-10 items-center px-3 text-sm text-muted" role="status">
+      <span className="flex min-h-11 items-center px-3 text-sm text-muted" role="status">
         {t('common.pageOf', { page: filters.page, total: history.totalPages })}
       </span>
       <Button
@@ -385,7 +385,7 @@ function Pagination({
         size="sm"
         disabled={state.status !== 'success' || filters.page >= history.totalPages}
         onClick={() => handlePageChange(filters.page + 1)}
-        className="min-h-10 gap-1.5"
+        className="min-h-11 gap-1.5"
       >
         {t('common.next')}
         <ChevronRight className="h-4 w-4" aria-hidden="true" />

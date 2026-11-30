@@ -79,10 +79,10 @@ const SPEECH_STARTUP_TIMEOUT_MS = 10_000;
 const formatDate = (value: string, language: 'en' | 'hi') => formatDisplayDate(value, language);
 
 const statCards = [
-  { key: 'todaysSales', labelKey: 'dashboard.todaysSales', icon: <IndianRupee className="h-5 w-5" />, color: 'text-purple bg-purple/5' },
+  { key: 'todaysSales', labelKey: 'dashboard.todaysSales', icon: <IndianRupee className="h-5 w-5" />, color: 'text-forest bg-purple/5' },
   { key: 'todaysExpenses', labelKey: 'dashboard.todaysExpenses', icon: <CreditCard className="h-5 w-5" />, color: 'text-forest-dark bg-forest/5' },
-  { key: 'paymentsReceived', labelKey: 'dashboard.paymentsReceived', icon: <TrendingUp className="h-5 w-5" />, color: 'text-purple bg-purple/5' },
-  { key: 'newCredit', labelKey: 'dashboard.newCredit', icon: <IndianRupee className="h-5 w-5" />, color: 'text-purple bg-purple/5' },
+  { key: 'paymentsReceived', labelKey: 'dashboard.paymentsReceived', icon: <TrendingUp className="h-5 w-5" />, color: 'text-forest bg-purple/5' },
+  { key: 'newCredit', labelKey: 'dashboard.newCredit', icon: <IndianRupee className="h-5 w-5" />, color: 'text-forest bg-purple/5' },
   { key: 'totalOutstanding', labelKey: 'dashboard.totalOutstanding', icon: <Users className="h-5 w-5" />, color: 'text-forest bg-beige' },
 ] as const;
 
@@ -1236,7 +1236,7 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                 </div>
               )}
               {voicePhase === 'preview' && (
-                <p className="text-sm text-purple">{t('dashboard.previewReady')}</p>
+                <p className="text-sm text-forest">{t('dashboard.previewReady')}</p>
               )}
               {voicePhase === 'error' && (
                 <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-full px-4 py-1.5">{t(voiceFeedback)}</p>
@@ -1353,7 +1353,7 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                 {voicePreview.customerResolution.status === 'ambiguous' && (
                   <div role="alert" className="rounded-lg border border-forest/15 bg-beige-light p-4 text-sm text-forest">
                     <p className="font-medium flex items-center gap-2">
-                      <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-purple/20 text-purple" aria-hidden="true">!</span>
+                      <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-purple/20 text-forest" aria-hidden="true">!</span>
                       {t('dashboard.ambiguousCustomer')}
                     </p>
                     <div className="mt-3 flex flex-wrap gap-2">
@@ -1395,7 +1395,7 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                 {voicePreview.customerResolution.status === 'created' && (
                   <div className="rounded-lg border border-forest/10 bg-beige-light p-3 text-sm text-forest" role="status">
                     <p className="font-medium flex items-center gap-2">
-                      <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-purple/20 text-purple" aria-hidden="true">✓</span>
+                      <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-purple/20 text-forest" aria-hidden="true">✓</span>
                       {t('dashboard.customerCreated')} <strong>{voicePreview.customerResolution.customerName}</strong>
                       {voicePreview.customerResolution.customerId && <span className="text-xs text-muted">(ID: {voicePreview.customerResolution.customerId.slice(0, 8)}…)</span>}
                     </p>
@@ -1442,7 +1442,7 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
             {isSupportedPreviewWrite(voicePreview) && (
               <div className="rounded-lg border border-forest/15 bg-beige-light p-4 text-sm text-forest" role="alert">
                 <p className="font-medium flex items-center gap-2">
-                  <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-purple/20 text-purple" aria-hidden="true">⚠</span>
+                  <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-purple/20 text-forest" aria-hidden="true">⚠</span>
                   {t('dashboard.readyToConfirm')}
                 </p>
                 <p className="mt-1">{t('dashboard.confirmWarning')}</p>
@@ -1547,7 +1547,7 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
             <div className="flex min-w-0 items-center gap-3">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] bg-purple/10">
-                <List className="h-5 w-5 text-purple" aria-hidden="true" />
+                <List className="h-5 w-5 text-forest" aria-hidden="true" />
               </div>
               <div className="min-w-0">
                 <h3 className="text-base font-semibold text-forest">{t('dashboard.quickActions')}</h3>

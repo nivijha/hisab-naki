@@ -121,7 +121,7 @@ export default function ProfilePage() {
               </Button>
               <Link
                 href="/login"
-                className="inline-flex min-h-11 w-full items-center justify-center rounded-control border border-forest/20 bg-white px-4 text-sm font-semibold text-forest transition-colors hover:border-forest/40 hover:bg-beige-light focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple sm:w-auto"
+                className="inline-flex min-h-11 w-full items-center justify-center rounded-control border border-forest/20 bg-white px-4 text-sm font-semibold text-forest transition-colors hover:border-forest/40 hover:bg-beige-light focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest sm:w-auto"
               >
                 {t('profile.signIn')}
               </Link>
@@ -209,7 +209,7 @@ export default function ProfilePage() {
                     onClick={() => setLanguage(option.value)}
                     aria-pressed={selected}
                     className={[
-                      'flex min-h-11 w-full items-center justify-between gap-3 rounded-control border px-4 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple',
+                      'flex min-h-11 w-full items-center justify-between gap-3 rounded-control border px-4 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest',
                       selected
                         ? 'border-purple bg-purple/15 text-forest'
                         : 'border-forest/15 bg-white text-forest hover:border-forest/35 hover:bg-beige-light',
