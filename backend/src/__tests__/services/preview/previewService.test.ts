@@ -420,6 +420,25 @@ describe('preview service', () => {
     assert.strictEqual(commitCalls, 0);
   });
 
+  it('cancel is idempotent/safe for repeated attempts and does not create transactions', async () => {
+    const service = createPreviewService(new InMemoryPreviewStore());
+    const preview = service.createPreview(makeParsed(), CONTEXT);
+    let commitCalls = 0;
+    const committer: TransactionCommitter = async () => { commitCalls += 1; return {}; };
+
+    const first = service.cancelPreviewResult(preview.id, CONTEXT);
+    const second = service.cancelPreviewResult(preview.id, CONTEXT);
+    assert.strictEqual(first.ok, true);
+    if (first.ok) assert.strictEqual(first.preview.state, 'cancelled');
+    assert.strictEqual(second.ok, false);
+    if (!second.ok) assert.strictEqual(second.code, 'NOT_CANCELLABLE');
+
+    const confirmed = await service.confirmPreview(preview.id, committer, CONTEXT);
+    assert.strictEqual(confirmed.ok, false);
+    if (!confirmed.ok) assert.strictEqual(confirmed.code, 'CANCELLED');
+    assert.strictEqual(commitCalls, 0);
+  });
+
   it('9. invalid preview IDs are rejected', async () => {
     const service = createPreviewService(new InMemoryPreviewStore());
     let commitCalls = 0;

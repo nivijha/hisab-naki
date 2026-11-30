@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 
-type Variant = 'default' | 'destructive' | 'outline' | 'secondary' | 'ghost' | 'link';
+type Variant = 'default' | 'destructive' | 'danger' | 'outline' | 'secondary' | 'ghost' | 'link';
 
 type Size = 'default' | 'sm' | 'lg' | 'icon';
 
@@ -17,6 +17,7 @@ const base =
 const variants: Record<Variant, string> = {
   default: 'bg-purple text-forest-dark hover:bg-purple-dark hover:text-beige',
   destructive: 'border border-forest-dark/20 bg-forest-dark text-beige hover:bg-forest',
+  danger: 'border border-red-700/20 bg-red-600 text-white hover:bg-red-700 focus-visible:outline-red-700',
   outline: 'border border-forest/20 bg-white text-forest hover:border-forest/40 hover:bg-beige-light',
   secondary: 'border border-beige-dark bg-beige text-forest hover:bg-beige-dark',
   ghost: 'text-forest/80 hover:bg-beige-light hover:text-forest',

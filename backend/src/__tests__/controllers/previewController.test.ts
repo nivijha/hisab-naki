@@ -92,6 +92,20 @@ describe('preview controller - tenant context', () => {
     assert.deepStrictEqual(calls.cancel[0], ['preview-1', { businessId: 'biz-1', createdByUserId: 'user-1' }]);
   });
 
+  it('cancelPreviewHandler never invokes transaction confirmation/commit', async () => {
+    const { services, calls } = makeServices();
+    const controller = createPreviewController(services);
+
+    const res = makeRes();
+    await controller.cancelPreviewHandler(
+      makeReq({ auth: TEST_AUTH, params: { id: 'preview-1' } }),
+      res
+    );
+
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(calls.confirm.length, 0);
+  });
+
   it('confirmation passes the authenticated context to the service', async () => {
     const { services, calls } = makeServices();
     const controller = createPreviewController(services);

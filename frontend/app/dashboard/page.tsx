@@ -13,6 +13,7 @@ import { formatDisplayDate } from '@/lib/i18n/display';
 import { apiClient, ApiError } from '@/lib/api-client';
 import { formatInrAmount, readInrAmount } from '@/lib/inr';
 import { isSupportedPreviewWrite, normalizeTransactionPreview, type PreviewPaymentMethod, type TransactionPreview } from '@/lib/preview-contract';
+import { canStartVoiceCapture, createIdleVoiceFlow, shouldApplyPreviewActionResult, shouldApplyPreviewResponse } from '@/lib/voice-preview-flow';
 import { VoiceWaveform } from '@/components/ui/voice-waveform';
 import { TransactionDetailStatus, TransactionRowStatus } from '@/components/dashboard/transaction-status';
 import {
@@ -444,6 +445,9 @@ export default function DashboardPage() {
   const voiceMountedRef = useRef(false);
   const previewRequestRef = useRef<AbortController | null>(null);
   const previewRequestSequence = useRef(0);
+  const previewActionSequenceRef = useRef(0);
+  const cancelledPreviewIdsRef = useRef<Set<string>>(new Set());
+  const activeVoicePreviewIdRef = useRef<string | null>(null);
   const [customerEditor, setCustomerEditor] = useState<{ mode: 'create' } | { mode: 'edit'; customerId: string } | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Customer | null>(null);
   const [customerNameInput, setCustomerNameInput] = useState('');
@@ -529,16 +533,29 @@ export default function DashboardPage() {
         body: JSON.stringify({ transcript }),
         signal: controller.signal,
       });
-      if (sequence !== previewRequestSequence.current || contextKey !== previewContextRef.current) return;
+      if (!shouldApplyPreviewResponse({
+        requestSequence: sequence,
+        activeSequence: previewRequestSequence.current,
+        requestContextKey: contextKey,
+        activeContextKey: previewContextRef.current,
+        cancelled: controller.signal.aborted,
+      })) return;
       if (!isRecord(result) || result.ok !== true) throw new Error('The interpretation response was incomplete.');
       const preview = normalizeTransactionPreview(result.data, selectedBusinessId);
       if (!preview || preview.state !== 'pending') throw new Error('The server returned an incomplete or mismatched preview. Nothing was confirmed.');
+      if (cancelledPreviewIdsRef.current.has(preview.id)) return;
       applyPreviewResult(preview);
     } catch (error) {
-      if (sequence !== previewRequestSequence.current || contextKey !== previewContextRef.current) return;
+      if (!shouldApplyPreviewResponse({
+        requestSequence: sequence,
+        activeSequence: previewRequestSequence.current,
+        requestContextKey: contextKey,
+        activeContextKey: previewContextRef.current,
+        cancelled: controller.signal.aborted,
+      })) return;
       if (controller.signal.aborted) {
-        setVoicePhase('error');
-        setVoiceFeedback('dashboard.interpretationTimeout');
+        setVoicePhase('idle');
+        setVoiceFeedback('dashboard.tapToSpeakHint');
       } else if (error instanceof ApiError && (error.kind === 'business-changed' || error.kind === 'session-changed' || error.kind === 'aborted')) {
         setVoicePhase('idle');
         setVoiceFeedback('dashboard.businessOrSessionChanged');
@@ -595,7 +612,7 @@ export default function DashboardPage() {
       }
       return;
     }
-    if (previewRequestRef.current || previewBusy || voicePreview) return;
+    if (!canStartVoiceCapture({ previewBusy, voicePreview }, Boolean(recognitionRef.current))) return;
     const speechWindow = window as SpeechRecognitionWindow;
     const Constructor = speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition;
     if (!Constructor) {
@@ -680,13 +697,40 @@ export default function DashboardPage() {
     }
   };
 
+  const resetVoiceFlow = useCallback((feedback: TranslationKey = 'dashboard.tapToSpeakHint') => {
+    previewRequestSequence.current += 1;
+    previewActionSequenceRef.current += 1;
+    previewRequestRef.current?.abort();
+    previewRequestRef.current = null;
+    releaseRecognition(true);
+    setPreviewBusy(false);
+    setPreviewActionBusy(null);
+    const idle = createIdleVoiceFlow(feedback);
+    setVoicePhase(idle.voicePhase);
+    setVoiceFeedback(idle.voiceFeedback as TranslationKey);
+    setVoiceErrorDetail(idle.voiceErrorDetail);
+    setVoiceTranscript(idle.voiceTranscript);
+    activeVoicePreviewIdRef.current = null;
+    setVoicePreview(idle.voicePreview);
+    setVoicePaymentMethod(idle.voicePaymentMethod);
+  }, [releaseRecognition]);
+
+  const cancelVoiceAttempt = useCallback(() => {
+    const activePreviewId = voicePreview?.id;
+    const shouldCancelServerPreview = Boolean(activePreviewId && voicePreview?.state === 'pending');
+    if (activePreviewId) cancelledPreviewIdsRef.current.add(activePreviewId);
+    resetVoiceFlow('dashboard.tapToSpeakHint');
+    if (shouldCancelServerPreview && activePreviewId && selectedBusinessId) {
+      void apiClient.requestJson(`/api/preview/${encodeURIComponent(activePreviewId)}/cancel`, {
+        method: 'POST',
+      }, 'business', 5000).catch(() => {
+        // Local cancel already reset the UI; backend preview expiry is the fallback.
+      });
+    }
+  }, [resetVoiceFlow, selectedBusinessId, voicePreview?.id, voicePreview?.state]);
+
   const clearVoicePreview = () => {
-    setVoicePreview(null);
-    setVoiceTranscript('');
-    setVoicePaymentMethod('');
-    setVoiceErrorDetail('');
-    setVoicePhase('idle');
-    setVoiceFeedback('dashboard.previewCleared');
+    cancelVoiceAttempt();
   };
 
   const retryVoiceCapture = () => {
@@ -714,6 +758,9 @@ export default function DashboardPage() {
   const runPreviewAction = async (action: 'resolve' | 'create' | 'clarify' | 'confirm', body?: Record<string, unknown>) => {
     if (!voicePreview || !selectedBusinessId) return;
     const previewId = voicePreview.id;
+    if (cancelledPreviewIdsRef.current.has(previewId)) return;
+    const contextKey = `${selectedBusinessId}:${businessContextGeneration}`;
+    const actionSequence = ++previewActionSequenceRef.current;
     const endpoint = action === 'resolve'
       ? `/api/preview/${encodeURIComponent(previewId)}/resolve-customer`
       : action === 'create'
@@ -728,9 +775,19 @@ export default function DashboardPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body ?? {}),
       }, 'business', PREVIEW_ACTION_TIMEOUT_MS);
+      if (!shouldApplyPreviewActionResult({
+        actionSequence,
+        activeActionSequence: previewActionSequenceRef.current,
+        requestContextKey: contextKey,
+        activeContextKey: previewContextRef.current,
+        previewId,
+        activePreviewId: activeVoicePreviewIdRef.current,
+        cancelled: cancelledPreviewIdsRef.current.has(previewId),
+      })) return;
       if (!isRecord(result) || result.ok !== true) throw new ApiError('Preview action did not complete.', 'invalid-response');
       const preview = normalizeTransactionPreview(result.data, selectedBusinessId);
       if (!preview) throw new ApiError('The server returned an invalid preview response.', 'invalid-response');
+      if (cancelledPreviewIdsRef.current.has(preview.id)) return;
       applyPreviewResult(preview);
       setVoicePaymentMethod(preview.paymentMethod ?? '');
       if (action === 'confirm' && preview.state === 'confirmed') {
@@ -740,15 +797,33 @@ export default function DashboardPage() {
         void loadTransactions(true);
       }
     } catch (error) {
+      if (!shouldApplyPreviewActionResult({
+        actionSequence,
+        activeActionSequence: previewActionSequenceRef.current,
+        requestContextKey: contextKey,
+        activeContextKey: previewContextRef.current,
+        previewId,
+        activePreviewId: activeVoicePreviewIdRef.current,
+        cancelled: cancelledPreviewIdsRef.current.has(previewId),
+      })) return;
       setVoicePhase('error');
       setVoiceFeedback('dashboard.previewActionFailed');
       setVoiceErrorDetail(error instanceof ApiError ? error.message : '');
     } finally {
-      setPreviewActionBusy(null);
+      if (actionSequence === previewActionSequenceRef.current) setPreviewActionBusy(null);
     }
   };
 
   const applyPreviewResult = (preview: TransactionPreview) => {
+    if (cancelledPreviewIdsRef.current.has(preview.id)) {
+      if (preview.state === 'pending' && selectedBusinessId) {
+        void apiClient.requestJson(`/api/preview/${encodeURIComponent(preview.id)}/cancel`, {
+          method: 'POST',
+        }, 'business', 5000).catch(() => {});
+      }
+      return;
+    }
+    activeVoicePreviewIdRef.current = preview.id;
     setVoicePreview(preview);
     setVoicePaymentMethod(preview.paymentMethod ?? '');
     setVoiceErrorDetail('');
@@ -787,18 +862,9 @@ export default function DashboardPage() {
   };
 
   useEffect(() => {
-    releaseRecognition(true);
-    setVoicePreview(null);
-    setVoiceTranscript('');
-    setVoicePaymentMethod('');
-    setVoiceErrorDetail('');
-    setPreviewBusy(false);
-    setVoicePhase('idle');
-    setVoiceFeedback('dashboard.tapToSpeakHint');
-    previewRequestSequence.current += 1;
-    previewRequestRef.current?.abort();
-    previewRequestRef.current = null;
-  }, [selectedBusinessId, businessContextGeneration, releaseRecognition]);
+    cancelledPreviewIdsRef.current.clear();
+    resetVoiceFlow('dashboard.tapToSpeakHint');
+  }, [selectedBusinessId, businessContextGeneration, resetVoiceFlow]);
 
   useEffect(() => {
     voiceMountedRef.current = true;
@@ -806,6 +872,7 @@ export default function DashboardPage() {
       voiceMountedRef.current = false;
       releaseRecognition(true);
       previewRequestSequence.current += 1;
+      previewActionSequenceRef.current += 1;
       previewRequestRef.current?.abort();
       previewRequestRef.current = null;
     };
@@ -1237,17 +1304,9 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                 <p className="text-sm text-forest">{t('dashboard.processing')}</p>
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="danger"
                   size="sm"
-                  onClick={() => {
-                    if (previewRequestRef.current) {
-                      previewRequestRef.current.abort();
-                      previewRequestRef.current = null;
-                    }
-                    setPreviewBusy(false);
-                    setVoicePhase('idle');
-                    setVoiceFeedback('dashboard.voiceCancelled');
-                  }}
+                  onClick={cancelVoiceAttempt}
                   className="min-h-0 px-3 py-1.5 text-xs"
                   aria-label={t('dashboard.cancelInterpretation')}
                 >
@@ -1260,9 +1319,14 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
               <div role="alert" className="flex flex-col items-center gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
                 <p>{t(voiceFeedback)}</p>
                 {voiceErrorDetail && <p className="text-xs text-red-700/80">{voiceErrorDetail}</p>}
-                <Button type="button" variant="outline" size="sm" onClick={retryVoiceCapture}>
-                  {t('dashboard.retry')}
-                </Button>
+                <div className="flex flex-wrap justify-center gap-2">
+                  <Button type="button" variant="outline" size="sm" onClick={retryVoiceCapture}>
+                    {t('dashboard.retry')}
+                  </Button>
+                  <Button type="button" variant="danger" size="sm" onClick={cancelVoiceAttempt}>
+                    {t('dashboard.cancel')}
+                  </Button>
+                </div>
               </div>
             )}
           </div>
@@ -1303,7 +1367,7 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                       {t('dashboard.viewCustomerLedger')}
                     </Link>
                   )}
-                  <Button type="button" variant="outline" size="sm" onClick={clearVoicePreview}>
+                  <Button type="button" variant="outline" size="sm" onClick={cancelVoiceAttempt}>
                     {t('dashboard.continue')}
                   </Button>
                 </div>
@@ -1350,18 +1414,29 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-forest/10 pt-3">
                   <p className="text-xs text-muted">{t('dashboard.manualClarification')}</p>
-                  <Button
-                    type="button"
-                    variant="link"
-                    size="sm"
-                    disabled={previewActionBusy !== null}
-                    onClick={() => {
-                      clearVoicePreview();
-                      startManualEntry();
-                    }}
-                  >
-                    {t('dashboard.enterManually')}
-                  </Button>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      variant="link"
+                      size="sm"
+                      disabled={previewActionBusy !== null}
+                      onClick={() => {
+                        cancelVoiceAttempt();
+                        startManualEntry();
+                      }}
+                    >
+                      {t('dashboard.enterManually')}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="danger"
+                      size="sm"
+                      disabled={previewActionBusy === 'confirm'}
+                      onClick={cancelVoiceAttempt}
+                    >
+                      {t('dashboard.cancel')}
+                    </Button>
+                  </div>
                 </div>
               </div>
             ) : isReadOnlyPreview ? (
@@ -1381,8 +1456,8 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                     <span aria-hidden="true">→</span>
                     {t('dashboard.findCustomer')}
                   </Link>
-                  <Button type="button" variant="outline" size="sm" onClick={clearVoicePreview}>
-                    {t('dashboard.continue')}
+                  <Button type="button" variant="danger" size="sm" disabled={previewActionBusy === 'confirm'} onClick={cancelVoiceAttempt}>
+                    {t('dashboard.cancel')}
                   </Button>
                 </div>
               </div>
@@ -1564,11 +1639,26 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                         >
                           {t('dashboard.edit')}
                         </Button>
+                        <Button
+                          type="button"
+                          variant="danger"
+                          size="lg"
+                          disabled={previewActionBusy === 'confirm'}
+                          onClick={cancelVoiceAttempt}
+                          className="min-w-0 flex-1 sm:flex-initial"
+                        >
+                          {t('dashboard.cancel')}
+                        </Button>
                       </>
                     ) : (
-                      <Button type="button" variant="outline" onClick={retryVoiceCapture}>
-                        {t('dashboard.tryAgain')}
-                      </Button>
+                      <>
+                        <Button type="button" variant="outline" onClick={retryVoiceCapture}>
+                          {t('dashboard.tryAgain')}
+                        </Button>
+                        <Button type="button" variant="danger" disabled={previewActionBusy === 'confirm'} onClick={cancelVoiceAttempt}>
+                          {t('dashboard.cancel')}
+                        </Button>
+                      </>
                     )}
                   </div>
                 )}
