@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import Link from 'next/link';
-import { Mic, Clock, TrendingUp, CreditCard, Users, IndianRupee, X, HelpCircle, ArrowRight, List, ReceiptText } from 'lucide-react';
+import { Mic, Clock, TrendingUp, CreditCard, Users, IndianRupee, ArrowRight, ReceiptText } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { PageHeader } from '@/components/layout/page-header';
@@ -295,7 +295,6 @@ function TransactionDetails({ id, onClose }: { id: string; onClose: () => void }
           <dt className="font-medium text-muted">{t('dashboard.customer')}</dt><dd className="text-forest [overflow-wrap:anywhere]">{detail.customer?.name || t('dashboard.noCustomerLinked')}</dd>
           <dt className="font-medium text-muted">{t('dashboard.date')}</dt><dd className="text-forest">{formatDate(detail.createdAt, language)}</dd>
           <dt className="font-medium text-muted">{t('dashboard.description')}</dt><dd className="text-forest [overflow-wrap:anywhere]">{detail.description || t('dashboard.noDescription')}</dd>
-          <dt className="font-medium text-muted">{t('dashboard.transactionId')}</dt><dd className="break-all font-mono text-xs text-forest">{detail.id}</dd>
         </dl>
       ) : <PanelError panel={t('dashboard.transactionDetails')} retry={load} focusTarget={`${sectionId}-title`} />}
     </LedgerSection>
@@ -382,15 +381,11 @@ function CustomerLedgerDetails({ customerId, onClose }: { customerId: string; on
           <div className="space-y-1 [overflow-wrap:anywhere]">
             <p className="text-lg font-semibold text-forest">{ledger.name}</p>
             {ledger.phone && <p className="text-sm text-muted">{ledger.phone}</p>}
-            <p className="text-xs text-muted">{t('ledger.customerId', { id: ledger.id })}</p>
             <p className="text-sm text-muted">{t('dashboard.outstandingBalance')}</p>
             <strong className="block text-[clamp(0.75rem,4vw,1.125rem)] text-forest [overflow-wrap:anywhere]">{formatInrAmount(ledger.outstandingBalance)}</strong>
           </div>
           {ledger.transactions.length > 0 ? (
-            <>
-              <p className="text-xs text-muted">{t('dashboard.entriesReturned', { count: ledger.transactions.length })}</p>
-              <TransactionRows language={language} transactions={ledger.transactions} customerLedger />
-            </>
+            <TransactionRows language={language} transactions={ledger.transactions} customerLedger />
           ) : <p role="status" className="text-sm text-muted">{t('dashboard.noTransactionsCustomer')}</p>}
         </>
       ) : <PanelError panel={t('dashboard.customerLedger')} retry={load} focusTarget={`${sectionId}-title`} />}
@@ -436,6 +431,7 @@ export default function DashboardPage() {
   const [manualReview, setManualReview] = useState(false);
   const [voicePhase, setVoicePhase] = useState<'idle' | 'starting' | 'listening' | 'processing' | 'preview' | 'error'>('idle');
   const [voiceFeedback, setVoiceFeedback] = useState<TranslationKey>('dashboard.tapToSpeakHint');
+  const [voiceErrorDetail, setVoiceErrorDetail] = useState('');
   const [voiceTranscript, setVoiceTranscript] = useState('');
   const [voicePreview, setVoicePreview] = useState<TransactionPreview | null>(null);
   const [previewBusy, setPreviewBusy] = useState(false);
@@ -493,18 +489,16 @@ export default function DashboardPage() {
   const previewContextRef = useRef(`${selectedBusinessId}:${businessContextGeneration}`);
   previewContextRef.current = `${selectedBusinessId}:${businessContextGeneration}`;
   const summary = summaryState.data;
-  const { customers, filteredCustomers, customerNameCounts } = useMemo(() => {
+  const { customers, filteredCustomers } = useMemo(() => {
     const customers = customerState.data ?? [];
     const query = customerSearch.trim().toLowerCase();
     const phoneQuery = /^[+\d\s().-]+$/.test(query) ? query.replace(/\D/g, '') : '';
-    const customerNameCounts = new Map<string, number>();
     const filteredCustomers = customers.filter(customer => {
       const name = customer.name.trim().toLowerCase();
-      customerNameCounts.set(name, (customerNameCounts.get(name) ?? 0) + 1);
       return name.includes(query) || customer.phone?.toLowerCase().includes(query)
         || (phoneQuery && customer.phone?.replace(/\D/g, '').includes(phoneQuery));
     });
-    return { customers, filteredCustomers, customerNameCounts };
+    return { customers, filteredCustomers };
   }, [customerSearch, customerState.data]);
   const history = transactionState.data;
   const historyDataCurrent = transactionDataPath === historyPath;
@@ -610,6 +604,7 @@ export default function DashboardPage() {
       return;
     }
     setVoiceTranscript('');
+    setVoiceErrorDetail('');
     setVoicePhase('starting');
     setVoiceFeedback('dashboard.startingMicrophoneCancel');
     try {
@@ -689,8 +684,29 @@ export default function DashboardPage() {
     setVoicePreview(null);
     setVoiceTranscript('');
     setVoicePaymentMethod('');
+    setVoiceErrorDetail('');
     setVoicePhase('idle');
     setVoiceFeedback('dashboard.previewCleared');
+  };
+
+  const retryVoiceCapture = () => {
+    clearVoicePreview();
+    startVoiceCapture();
+  };
+
+  const editVoicePreview = () => {
+    if (!voicePreview) return;
+    const matchedCustomer = customers.find(customer =>
+      customer.id === voicePreview.customerId || (voicePreview.customerName && customer.name === voicePreview.customerName)
+    );
+    setManualType(voicePreview.type ?? 'CREDIT');
+    setManualCustomerId(matchedCustomer?.id ?? '');
+    setManualAmount(voicePreview.amount ?? '');
+    setManualDescription(voicePreview.description ?? '');
+    setManualError('');
+    setManualReview(false);
+    setManualEntryOpen(true);
+    clearVoicePreview();
   };
 
   const PREVIEW_ACTION_TIMEOUT_MS = 15_000;
@@ -726,6 +742,7 @@ export default function DashboardPage() {
     } catch (error) {
       setVoicePhase('error');
       setVoiceFeedback('dashboard.previewActionFailed');
+      setVoiceErrorDetail(error instanceof ApiError ? error.message : '');
     } finally {
       setPreviewActionBusy(null);
     }
@@ -734,6 +751,7 @@ export default function DashboardPage() {
   const applyPreviewResult = (preview: TransactionPreview) => {
     setVoicePreview(preview);
     setVoicePaymentMethod(preview.paymentMethod ?? '');
+    setVoiceErrorDetail('');
     if (preview.state === 'confirmed') {
       setVoicePhase('preview');
       return;
@@ -773,6 +791,7 @@ export default function DashboardPage() {
     setVoicePreview(null);
     setVoiceTranscript('');
     setVoicePaymentMethod('');
+    setVoiceErrorDetail('');
     setPreviewBusy(false);
     setVoicePhase('idle');
     setVoiceFeedback('dashboard.tapToSpeakHint');
@@ -1056,15 +1075,16 @@ export default function DashboardPage() {
       : manualType === 'SALE'
         ? 'dashboard.saleDirection'
         : 'dashboard.expenseDirection';
-  const previewDirectionKey: TranslationKey | '' = voicePreview?.type === 'CREDIT'
-    ? 'dashboard.suggestedCredit'
-    : voicePreview?.type === 'PAYMENT'
-      ? 'dashboard.suggestedPayment'
-      : voicePreview?.type === 'SALE'
-        ? 'dashboard.suggestedSale'
-        : voicePreview?.type === 'EXPENSE'
-          ? 'dashboard.suggestedExpense'
-          : '';
+  const isClarificationPreview = voicePreview?.intent === 'CLARIFICATION_REQUIRED';
+  const isReadOnlyPreview = voicePreview ? readOnlyPreviewIntents.has(voicePreview.intent) : false;
+  const missingFieldLabels = (voicePreview?.missingFields ?? [])
+    .filter(field => !['transactionType', 'paymentMethod', 'intent', 'customerResolution', 'customerId'].includes(field))
+    .filter(field => !(field === 'customerName' && voicePreview?.customerResolution))
+    .map(field => field === 'customerName'
+      ? t('dashboard.customer')
+      : field === 'amount'
+        ? t('dashboard.amount')
+        : t('dashboard.type'));
 
   useEffect(() => {
     if (selectedCustomerId && !customerState.data?.some(customer => customer.id === selectedCustomerId)) {
@@ -1133,7 +1153,7 @@ export default function DashboardPage() {
           <label htmlFor="history-customer" className="text-xs font-medium text-forest">{t('transaction.customer')}</label>
           <select id="history-customer" value={historyCustomerId} onChange={event => setHistoryFiltersState(current => updateTransactionHistoryFilters(current, { customerId: event.target.value }))} className="min-h-11 w-full min-w-0 rounded-sm border border-forest/60 bg-white px-3 text-base text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">
             <option value="">{t('transaction.allCustomers')}</option>
-            {customers.map(customer => <option key={customer.id} value={customer.id}>{customer.name} · {customer.id}</option>)}
+            {customers.map(customer => <option key={customer.id} value={customer.id}>{customer.name}{customer.phone ? ` · ${customer.phone}` : ''}</option>)}
           </select>
         </div>
         <div className="min-w-0 space-y-1">
@@ -1162,22 +1182,16 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
       />
 
       <ScrollReveal className="surface-card p-3 sm:p-4">
-        <div className="flex flex-col gap-2 border-b border-forest/10 pb-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-beige text-forest" aria-hidden="true">
-                <Mic className="h-4 w-4" />
-              </span>
-              <h2 id="voice-input" className="text-lg font-semibold text-forest">{t('dashboard.voiceInput')}</h2>
-            </div>
-            <p className="mt-1 text-sm text-muted">{t('dashboard.voiceInstructions')}</p>
+            <h2 id="voice-input" className="text-base font-semibold text-forest">{t('dashboard.voiceInput')}</h2>
+            <p id="voice-instructions" className="mt-0.5 text-sm text-muted">{t('dashboard.voiceInstructions')}</p>
           </div>
           <Button
             ref={manualEntryTrigger}
             type="button"
             variant="outline"
             size="sm"
-            className="shrink-0"
             onClick={() => manualEntryOpen ? cancelManualEntry() : startManualEntry()}
             aria-expanded={manualEntryOpen}
             aria-controls={manualEntryOpen ? 'manual-entry' : undefined}
@@ -1185,299 +1199,161 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
             {manualEntryOpen ? t('dashboard.close') : t('dashboard.manualEntry')}
           </Button>
         </div>
-        <div className="text-center">
-          <div className="relative mt-3 flex flex-col items-center gap-2">
-            <button
-                type="button"
-                onClick={startVoiceCapture}
-                onKeyDown={event => {
-                  if (event.key !== 'Escape' || recognitionStartupTimerRef.current === null) return;
-                  event.preventDefault();
-                  event.stopPropagation();
-                  releaseRecognition(true);
-                  setVoicePhase('idle');
-                  setVoiceFeedback('dashboard.micCancelled');
-                }}
-                disabled={previewBusy || Boolean(voicePreview)}
-                aria-pressed={voicePhase === 'listening'}
-                aria-describedby="voice-feedback"
-                aria-label={voicePhase === 'listening' ? t('dashboard.stopListening') : voicePhase === 'starting' ? t('dashboard.startingMic') : t('dashboard.startRecording')}
-                className={`voice-mic-button ${voicePhase === 'listening' ? 'is-listening' : ''} ${voicePhase === 'processing' ? 'is-processing' : ''} ${voicePhase === 'preview' ? 'has-preview' : ''} ${voicePhase === 'error' ? 'has-error' : ''} ${voicePhase === 'starting' ? 'is-starting' : ''}`}
-              >
-                <span className="mic-motion flex h-full w-full items-center justify-center">
-                  <Mic aria-hidden="true" className="h-7 w-7" fill="none" />
-                </span>
-              </button>
-              {voicePhase === 'idle' && (
-              <p className="text-xs text-muted">{t('dashboard.tapToSpeak')}</p>
-            )}
 
-            <div className="voice-status" role="status" aria-live="polite" aria-atomic="true">
-              {voicePhase === 'listening' && (
-                <div className="voice-status-listening">
-                  <VoiceWaveform animate={true} className="h-6 w-full max-w-xs sm:max-w-sm" />
-                  <p className="mt-2 text-sm text-forest">{t('dashboard.listening')}</p>
-                </div>
-              )}
-              {voicePhase === 'starting' && (
-                <p className="text-sm text-muted">{t('dashboard.startingMic')}</p>
-              )}
-              {voicePhase === 'processing' && (
-                <div className="voice-status-processing">
-                  <div className="voice-spinner" aria-hidden="true" />
-                  <p className="text-sm text-forest">{t('dashboard.processing')}</p>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      if (previewRequestRef.current) {
-                        previewRequestRef.current.abort();
-                        previewRequestRef.current = null;
-                      }
-                      setPreviewBusy(false);
-                      setVoicePhase('idle');
-                      setVoiceFeedback('dashboard.voiceCancelled');
-                    }}
-                    className="mt-2 min-h-0 px-3 py-1.5 text-xs"
-                    aria-label={t('dashboard.cancelInterpretation')}
-                  >
-                    {t('dashboard.cancel')}
-                  </Button>
-                </div>
-              )}
-              {voicePhase === 'preview' && (
-                <p className="text-sm text-forest">{t('dashboard.previewReady')}</p>
-              )}
-              {voicePhase === 'error' && (
-                <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-full px-4 py-1.5">{t(voiceFeedback)}</p>
-              )}
+        <div className="mt-3 flex flex-col items-center">
+          <button
+            type="button"
+            onClick={startVoiceCapture}
+            onKeyDown={event => {
+              if (event.key !== 'Escape' || recognitionStartupTimerRef.current === null) return;
+              event.preventDefault();
+              event.stopPropagation();
+              releaseRecognition(true);
+              setVoicePhase('idle');
+              setVoiceFeedback('dashboard.micCancelled');
+            }}
+            disabled={previewBusy || Boolean(voicePreview)}
+            aria-pressed={voicePhase === 'listening'}
+            aria-describedby="voice-instructions"
+            aria-label={voicePhase === 'listening' ? t('dashboard.stopListening') : voicePhase === 'starting' ? t('dashboard.startingMic') : t('dashboard.startRecording')}
+            className={`voice-mic-button ${voicePhase === 'listening' ? 'is-listening' : ''} ${voicePhase === 'processing' ? 'is-processing' : ''} ${voicePhase === 'preview' ? 'has-preview' : ''} ${voicePhase === 'error' ? 'has-error' : ''} ${voicePhase === 'starting' ? 'is-starting' : ''}`}
+          >
+            <span className="mic-motion flex h-full w-full items-center justify-center">
+              <Mic aria-hidden="true" className="h-7 w-7" fill="none" />
+            </span>
+          </button>
+
+          <div className="voice-status" role="status" aria-live="polite" aria-atomic="true">
+            {voicePhase === 'listening' && (
+              <div className="voice-status-listening">
+                <VoiceWaveform animate={true} className="h-6 w-full max-w-xs sm:max-w-sm" />
+                <p className="text-sm text-forest">{t('dashboard.listening')}</p>
+              </div>
+            )}
+            {voicePhase === 'starting' && <p className="text-sm text-muted">{t('dashboard.startingMic')}</p>}
+            {voicePhase === 'processing' && (
+              <div className="voice-status-processing">
+                <div className="voice-spinner" aria-hidden="true" />
+                <p className="text-sm text-forest">{t('dashboard.processing')}</p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    if (previewRequestRef.current) {
+                      previewRequestRef.current.abort();
+                      previewRequestRef.current = null;
+                    }
+                    setPreviewBusy(false);
+                    setVoicePhase('idle');
+                    setVoiceFeedback('dashboard.voiceCancelled');
+                  }}
+                  className="min-h-0 px-3 py-1.5 text-xs"
+                  aria-label={t('dashboard.cancelInterpretation')}
+                >
+                  {t('dashboard.cancel')}
+                </Button>
+              </div>
+            )}
+            {voicePhase === 'preview' && <p className="text-sm text-forest">{t('dashboard.previewReady')}</p>}
+            {voicePhase === 'error' && (
+              <div role="alert" className="flex flex-col items-center gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+                <p>{t(voiceFeedback)}</p>
+                {voiceErrorDetail && <p className="text-xs text-red-700/80">{voiceErrorDetail}</p>}
+                <Button type="button" variant="outline" size="sm" onClick={retryVoiceCapture}>
+                  {t('dashboard.retry')}
+                </Button>
+              </div>
+            )}
+          </div>
+
+          {voiceTranscript && (
+            <div className="mt-2 w-full text-center">
+              <p className="text-xs font-medium text-muted">{t('dashboard.recognized')}</p>
+              <p className="[overflow-wrap:anywhere] text-sm text-forest">{voiceTranscript}</p>
             </div>
-          </div>
+          )}
+        </div>
 
-          <div id="voice-feedback" className="mt-2 min-h-[1.5rem] text-sm text-forest" aria-live="polite" aria-atomic="true">
-            {voicePhase === 'idle' && !voiceTranscript && !voicePreview ? (
-              <p className="text-muted">{t('dashboard.subtitle')}</p>
-            ) : (
-              <p>{t(voiceFeedback)}</p>
-            )}
-          </div>
-
-          {voiceTranscript && <div className="mt-3 rounded-md border border-forest/10 bg-white p-3 text-left">
-            <p className="text-xs font-medium uppercase tracking-wide text-muted">{t('dashboard.recognized')}</p>
-            <p className="mt-1 [overflow-wrap:anywhere] text-sm text-forest">{voiceTranscript}</p>
-          </div>}
-
-          <div className="mt-3 border-t border-forest/10 pt-3 text-left">
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted">{t('dashboard.tryExample')}</p>
+        {!voicePreview && (
+          <div className="mt-3 border-t border-forest/10 pt-3">
+            <p className="text-xs font-medium text-muted">{t('dashboard.tryExample')}</p>
             <ul className="mt-2 flex flex-wrap gap-2" role="list">
-              <li className="inline-flex min-h-11 items-center gap-2 rounded-control border border-forest/10 bg-beige-light px-3 py-2 text-sm leading-5 text-forest">
-                <Mic className="h-4 w-4 shrink-0 text-purple" aria-hidden="true" />
-                {t('dashboard.example1')}
-              </li>
-              <li className="inline-flex min-h-11 items-center gap-2 rounded-control border border-forest/10 bg-beige-light px-3 py-2 text-sm leading-5 text-forest">
-                <Mic className="h-4 w-4 shrink-0 text-purple" aria-hidden="true" />
-                {t('dashboard.example2')}
-              </li>
-              <li className="inline-flex min-h-11 items-center gap-2 rounded-control border border-forest/10 bg-beige-light px-3 py-2 text-sm leading-5 text-forest">
-                <Mic className="h-4 w-4 shrink-0 text-purple" aria-hidden="true" />
-                {t('dashboard.example3')}
-              </li>
-              <li className="inline-flex min-h-11 items-center gap-2 rounded-control border border-forest/10 bg-beige-light px-3 py-2 text-sm leading-5 text-forest">
-                <Mic className="h-4 w-4 shrink-0 text-purple" aria-hidden="true" />
-                {t('dashboard.example4')}
-              </li>
+              {(['dashboard.example1', 'dashboard.example2', 'dashboard.example3'] as const).map(key => (
+                <li key={key} className="inline-flex min-h-11 items-center rounded-control border border-forest/10 bg-beige-light px-3 py-2 text-xs leading-5 text-forest sm:text-sm">
+                  {t(key)}
+                </li>
+              ))}
             </ul>
           </div>
+        )}
 
-          {voicePreview && <section aria-labelledby="voice-preview-title" className="mt-5 space-y-4 rounded-xl border border-forest/15 bg-white p-4 sm:p-6">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h3 id="voice-preview-title" className="font-semibold text-forest">{t('dashboard.confirmTransaction')}</h3>
-                <p className="mt-1 text-xs text-muted">{t('dashboard.reviewBeforeSaving')}</p>
+          {voicePreview && <section aria-labelledby="voice-preview-title" className="mt-5 rounded-xl border border-forest/15 bg-white p-4 sm:p-5">
+            {voicePreview.state === 'confirmed' ? (
+              <div className="space-y-2 text-sm text-green-800" role="status">
+                <h3 id="voice-preview-title" className="font-semibold text-forest">{t('dashboard.transactionRecorded')}</h3>
+                <p>{t('dashboard.dashboardUpdated')}</p>
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {voicePreview.customerId && (
+                    <Link
+                      href={`/customers/${voicePreview.customerId}`}
+                      className="inline-flex items-center gap-1.5 text-sm font-medium text-forest underline underline-offset-2 hover:text-forest-dark"
+                    >
+                      <span aria-hidden="true">→</span>
+                      {t('dashboard.viewCustomerLedger')}
+                    </Link>
+                  )}
+                  <Button type="button" variant="outline" size="sm" onClick={clearVoicePreview}>
+                    {t('dashboard.continue')}
+                  </Button>
+                </div>
               </div>
-              <Button type="button" variant="outline" size="sm" disabled={previewActionBusy !== null} onClick={clearVoicePreview}>
-                <X className="h-4 w-4 mr-1" aria-hidden="true" />
-                {t('dashboard.clear')}
-              </Button>
-            </div>
-
-            <div className="rounded-lg border border-purple/20 bg-purple/5 p-4">
-              <dl className="grid min-w-0 gap-x-4 gap-y-3 text-sm sm:grid-cols-[auto_1fr]">
-                {voicePreview.type && (
-                  <>
-                    <dt className="font-medium text-forest">{t('dashboard.type')}</dt>
-                    <dd className="flex items-center gap-2">
-                      <span className="text-forest capitalize">
-                        {t(voicePreview.type === 'CREDIT' ? 'dashboard.creditGiven' : voicePreview.type === 'PAYMENT' ? 'dashboard.paymentReceived' : voicePreview.type === 'SALE' ? 'dashboard.saleRecorded' : 'dashboard.expenseRecorded')}
-                      </span>
-                    </dd>
-                  </>
-                )}
-                {voicePreview.customerName && (
-                  <>
-                    <dt className="font-medium text-forest">{t(voicePreview.type === 'EXPENSE' ? 'dashboard.payee' : 'dashboard.customer')}</dt>
-                    <dd className="break-words text-forest">
-                      {voicePreview.customerName}
-                      {voicePreview.customerId && <span className="text-xs text-muted ml-2">{t('common.id')}: {voicePreview.customerId.slice(0, 8)}…</span>}
-                    </dd>
-                  </>
-                )}
-                {typeof voicePreview.amount === 'string' && (
-                  <>
-                    <dt className="font-medium text-forest">{t('dashboard.amount')}</dt>
-                    <dd className="text-[clamp(1rem,4vw,1.25rem)] font-bold text-forest [overflow-wrap:anywhere]">
-                      {formatInrAmount(voicePreview.amount)}
-                    </dd>
-                  </>
-                )}
-                {voicePreview.paymentMethod && (
-                  <>
-                    <dt className="font-medium text-forest">{t('dashboard.paymentMethod')}</dt>
-                    <dd className="text-forest">
-                      {t(voicePreview.paymentMethod === 'CASH'
-                        ? 'dashboard.methodCash'
-                        : voicePreview.paymentMethod === 'UPI'
-                          ? 'dashboard.methodUpi'
-                          : voicePreview.paymentMethod === 'BANK_TRANSFER'
-                            ? 'dashboard.methodBankTransfer'
-                            : 'dashboard.methodOther')}
-                    </dd>
-                  </>
-                )}
-                {voicePreview.description && (
-                  <>
-                    <dt className="font-medium text-forest">{t('dashboard.description')}</dt>
-                    <dd className="break-words text-forest">{voicePreview.description}</dd>
-                  </>
-                )}
-                {voicePreview.originalTranscript && (
-                  <>
-                    <dt className="font-medium text-forest">{t('dashboard.originalTranscript')}</dt>
-                    <dd className="break-words text-forest">{voicePreview.originalTranscript}</dd>
-                  </>
-                )}
-                {previewDirectionKey && <p className="text-xs text-muted sm:col-span-2">{t(previewDirectionKey)}</p>}
-                <dt className="font-medium text-forest">{t('dashboard.parserConfidence')}</dt>
-                <dd className="text-forest">{Math.round(voicePreview.confidence * 100)}%</dd>
-                <dt className="font-medium text-forest">{t('dashboard.previewId')}</dt>
-                <dd className="break-all font-mono text-xs text-forest">{voicePreview.id}</dd>
-                <dt className="font-medium text-forest">{t('dashboard.prepared')}</dt>
-                <dd className="text-forest">{formatDate(voicePreview.createdAt, language)}</dd>
-              </dl>
-            </div>
-
-            {voicePreview.customerResolution && (
+            ) : isClarificationPreview ? (
               <div className="space-y-3">
-                {voicePreview.customerResolution.status === 'matched' && (
-                  <div className="rounded-lg border border-forest/10 bg-beige-light p-3 text-sm text-forest" role="status">
-                    <p className="font-medium flex items-center gap-2">
-                      <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-forest/10 text-forest" aria-hidden="true">✓</span>
-                      {t('dashboard.customerMatched')} <strong>{voicePreview.customerResolution.customerName}</strong>
-                      {voicePreview.customerResolution.customerId && <span className="text-xs text-muted">(ID: {voicePreview.customerResolution.customerId.slice(0, 8)}…)</span>}
-                    </p>
-                  </div>
-                )}
-                {voicePreview.customerResolution.status === 'ambiguous' && (
-                  <div role="alert" className="rounded-lg border border-forest/15 bg-beige-light p-4 text-sm text-forest">
-                    <p className="font-medium flex items-center gap-2">
-                      <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-purple/20 text-forest" aria-hidden="true">!</span>
-                      {t('dashboard.ambiguousCustomer')}
-                    </p>
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      {voicePreview.customerResolution.candidates.map((candidate) => (
-                        <Button
-                          key={candidate.id}
-                          type="button"
-                          variant="outline"
-                          disabled={previewActionBusy !== null}
-                          onClick={() => void runPreviewAction('resolve', { customerId: candidate.id })}
-                          className="min-w-0 sm:min-w-[140px] flex-1 sm:flex-initial"
-                        >
-                          {candidate.name}{candidate.phone ? ` · ${candidate.phone}` : ''}
-                        </Button>
-                      ))}
-                    </div>
-                    <p className="mt-2 text-xs text-muted">{t('dashboard.selectingUpdatesPreview')}</p>
-                  </div>
-                )}
-                {voicePreview.customerResolution.status === 'unknown' && (
-                  <div role="alert" className="rounded-lg border border-forest/15 bg-beige-light p-4 text-sm text-forest">
-                    <p className="font-medium flex items-center gap-2">
-                      <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-red-100 text-red-700" aria-hidden="true">✕</span>
-                      {t('dashboard.noCustomerFoundFor', { name: voicePreview.customerResolution.requestedName ?? voicePreview.customerName ?? '' })}
-                    </p>
-                    <p className="mt-2">{t('dashboard.explicitCreateOnly')}</p>
-                    <div className="mt-3">
-                      <Button
-                        type="button"
-                        disabled={previewActionBusy !== null || !voicePreview.customerResolution.requestedName}
-                        onClick={() => void runPreviewAction('create', { name: voicePreview.customerResolution?.requestedName ?? voicePreview.customerName })}
-                      >
-                        {previewActionBusy === 'create' ? t('dashboard.creatingCustomer') : t('dashboard.createCustomer')}
-                      </Button>
-                    </div>
-                    <p className="mt-2 text-xs text-muted">{t('dashboard.afterCreateReview')}</p>
-                  </div>
-                )}
-                {voicePreview.customerResolution.status === 'created' && (
-                  <div className="rounded-lg border border-forest/10 bg-beige-light p-3 text-sm text-forest" role="status">
-                    <p className="font-medium flex items-center gap-2">
-                      <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-purple/20 text-forest" aria-hidden="true">✓</span>
-                      {t('dashboard.customerCreated')} <strong>{voicePreview.customerResolution.customerName}</strong>
-                      {voicePreview.customerResolution.customerId && <span className="text-xs text-muted">(ID: {voicePreview.customerResolution.customerId.slice(0, 8)}…)</span>}
-                    </p>
-                    <p className="mt-1 text-xs text-muted">{t('dashboard.reviewUpdatedPreview')}</p>
-                  </div>
-                )}
-                {voicePreview.customerResolution.status === 'not_required' && (
-                  <div className="rounded-lg border border-forest/10 bg-beige-light p-3 text-sm text-forest" role="status">
-                    <p className="font-medium flex items-center gap-2">
-                      <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-forest/10 text-forest" aria-hidden="true">ℹ</span>
-                      {t('dashboard.noCustomerNeeded')}
-                    </p>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {voicePreview.intent === 'CLARIFICATION_REQUIRED' && (
-              <div role="alert" className="rounded-lg border border-forest/15 bg-beige-light p-4 text-sm text-forest">
-                <p className="font-medium">{t('dashboard.clarificationPrompt')}</p>
-                <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                  {(voicePreview.clarificationOptions ?? []).map(option => (
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-purple-dark">{t('dashboard.justOneClarification')}</p>
+                  <h3 id="voice-preview-title" className="mt-1 text-lg font-semibold text-forest">
+                    {t('dashboard.clarificationPrompt', { amount: formatInrAmount(voicePreview.amount) })}
+                  </h3>
+                </div>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {(voicePreview.clarificationOptions ?? []).map((option, index) => (
                     <Button
                       key={option}
                       type="button"
                       variant="outline"
                       disabled={previewActionBusy !== null}
                       onClick={() => void runPreviewAction('clarify', { transactionType: option })}
-                      className="h-auto min-h-11 whitespace-normal py-2 text-left"
+                      className="h-auto min-h-11 justify-start whitespace-normal p-3 text-left"
                     >
-                      <span>
-                        <span className="block font-semibold">
-                          {t(option === 'ADD_CREDIT' ? 'dashboard.chooseCreditGiven' : 'dashboard.chooseBusinessExpense')}
-                        </span>
-                        <span className="mt-1 block text-xs font-normal">
-                          {option === 'ADD_CREDIT'
-                            ? t('dashboard.creditClarification', {
-                                name: voicePreview.customerName ?? t('dashboard.thisCustomer'),
-                                amount: formatInrAmount(voicePreview.amount),
-                              })
-                            : t('dashboard.expenseClarification', {
-                                name: voicePreview.customerName ?? t('dashboard.thisCustomer'),
-                                amount: formatInrAmount(voicePreview.amount),
-                              })}
+                      <span className="flex min-w-0 items-start gap-2">
+                        <span aria-hidden="true" className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-purple/20 text-xs font-semibold text-forest">{index + 1}</span>
+                        <span className="min-w-0">
+                          <span className="block font-semibold">
+                            {t(option === 'ADD_CREDIT' ? 'dashboard.chooseCreditGiven' : 'dashboard.chooseBusinessExpense')}
+                          </span>
+                          <span className="mt-0.5 block text-xs font-normal text-muted">
+                            {option === 'ADD_CREDIT'
+                              ? t('dashboard.creditClarification', {
+                                  name: voicePreview.customerName ?? t('dashboard.thisCustomer'),
+                                  amount: formatInrAmount(voicePreview.amount),
+                                })
+                              : t('dashboard.expenseClarification', {
+                                  name: voicePreview.customerName ?? t('dashboard.thisCustomer'),
+                                  amount: formatInrAmount(voicePreview.amount),
+                                })}
+                          </span>
                         </span>
                       </span>
                     </Button>
                   ))}
                 </div>
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-forest/10 pt-3">
                   <p className="text-xs text-muted">{t('dashboard.manualClarification')}</p>
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="link"
+                    size="sm"
                     disabled={previewActionBusy !== null}
                     onClick={() => {
                       clearVoicePreview();
@@ -1488,135 +1364,217 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                   </Button>
                 </div>
               </div>
-            )}
-
-            {['RECORD_PAYMENT', 'ADD_EXPENSE'].includes(voicePreview.intent)
-              && voicePreview.missingFields.includes('paymentMethod') && (
-                <div className="space-y-3 rounded-lg border border-forest/15 bg-beige-light p-4">
-                  <p className="text-sm font-medium text-forest">{t('dashboard.paymentMethodRequired')}</p>
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <label htmlFor="voice-payment-method" className="text-sm font-medium text-forest">
-                        {t('dashboard.paymentMethod')}
-                      </label>
-                      <select
-                        id="voice-payment-method"
-                        value={voicePaymentMethod}
-                        onChange={event => setVoicePaymentMethod(event.target.value as PreviewPaymentMethod | '')}
-                        disabled={previewActionBusy !== null}
-                        className="min-h-11 w-full rounded-sm border border-forest/60 bg-white px-3 text-sm text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
-                      >
-                        <option value="">{t('dashboard.choosePaymentMethod')}</option>
-                        <option value="CASH">{t('dashboard.methodCash')}</option>
-                        <option value="UPI">{t('dashboard.methodUpi')}</option>
-                        <option value="BANK_TRANSFER">{t('dashboard.methodBankTransfer')}</option>
-                        <option value="OTHER">{t('dashboard.methodOther')}</option>
-                      </select>
-                    </div>
-                    <Button
-                      type="button"
-                      disabled={previewActionBusy !== null || !voicePaymentMethod}
-                      onClick={() => void runPreviewAction('clarify', { paymentMethod: voicePaymentMethod })}
-                    >
-                      {previewActionBusy === 'clarify' ? t('dashboard.savingPaymentMethod') : t('dashboard.savePaymentMethod')}
-                    </Button>
-                  </div>
-                </div>
-              )}
-
-            {voicePreview.missingFields.some(field => field !== 'transactionType' && field !== 'paymentMethod') && (
-              <div role="alert" className="rounded-lg border border-forest/15 bg-beige-light p-4 text-sm text-forest">
-                <p className="font-medium flex items-center gap-2">
-                  <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-red-100 text-red-700" aria-hidden="true">!</span>
-                  {t('dashboard.missingInformation')}
-                </p>
-                <p className="mt-2">{t('dashboard.missingInformationDetails')}</p>
-                <p className="mt-2 text-xs text-muted">{t('dashboard.trySpeakingAgain')}</p>
-              </div>
-            )}
-
-            {readOnlyPreviewIntents.has(voicePreview.intent) && (
-              <div className="rounded-lg border border-forest/10 bg-beige-light p-4 text-sm text-forest" role="status">
-                <p className="font-medium flex items-center gap-2">
-                  <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-forest/10 text-forest" aria-hidden="true">ℹ</span>
-                  {t('dashboard.readOnlyRequest')}
-                </p>
-                <p className="mt-1">
-                  {voicePreview.confidence > 0
-                    ? t('dashboard.readOnlyDetails')
+            ) : isReadOnlyPreview ? (
+              <div className="space-y-2 text-sm text-forest" role="status">
+                <p className="text-xs font-semibold uppercase tracking-wide text-purple-dark">{t('dashboard.readOnlyRequest')}</p>
+                <h3 id="voice-preview-title" className="text-base font-semibold">
+                  {voicePreview.customerName
+                    ? t('dashboard.balanceRequestFor', { name: voicePreview.customerName })
                     : t('dashboard.unrecognizedRequest')}
-                </p>
-                <p className="mt-2 text-xs text-muted">{t('dashboard.useFindCustomer')}</p>
+                </h3>
+                <p className="text-muted">{voicePreview.confidence > 0 ? t('dashboard.readOnlyDetails') : t('dashboard.unrecognizedRequest')}</p>
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <Link
+                    href="/customers"
+                    className="inline-flex items-center gap-1.5 text-sm font-medium text-forest underline underline-offset-2 hover:text-forest-dark"
+                  >
+                    <span aria-hidden="true">→</span>
+                    {t('dashboard.findCustomer')}
+                  </Link>
+                  <Button type="button" variant="outline" size="sm" onClick={clearVoicePreview}>
+                    {t('dashboard.continue')}
+                  </Button>
+                </div>
               </div>
-            )}
+            ) : (
+              <>
+                <div>
+                  <h3 id="voice-preview-title" className="text-base font-semibold text-forest">{t('dashboard.reviewTransaction')}</h3>
+                  <p className="mt-0.5 text-xs text-muted">{t('dashboard.reviewBeforeSaving')}</p>
+                </div>
 
-            {isSupportedPreviewWrite(voicePreview) && (
-              <div className="rounded-lg border border-forest/15 bg-beige-light p-4 text-sm text-forest" role="alert">
-                <p className="font-medium flex items-center gap-2">
-                  <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-purple/20 text-forest" aria-hidden="true">⚠</span>
-                  {t('dashboard.readyToConfirm')}
-                </p>
-                <p className="mt-1">{t('dashboard.confirmWarning')}</p>
-              </div>
-            )}
-
-            <div className="flex flex-wrap gap-3 pt-2 border-t border-forest/10">
-              {isSupportedPreviewWrite(voicePreview) && (
-                <Button
-                  type="button"
-                  size="lg"
-                  disabled={previewActionBusy !== null}
-                  onClick={() => void runPreviewAction('confirm')}
-                  className="flex-1 min-w-0 sm:min-w-[140px]"
-                >
-                  {previewActionBusy === 'confirm' ? (
+                <dl className="mt-3 grid gap-x-4 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
+                  {voicePreview.type && (
                     <>
-                      <span className="mr-2 flex h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" />
-                      {t('dashboard.confirming')}
+                      <dt className="font-medium text-muted">{t('dashboard.transactionType')}</dt>
+                      <dd className="font-medium text-forest">
+                        {t(voicePreview.type === 'CREDIT' ? 'dashboard.creditGiven' : voicePreview.type === 'PAYMENT' ? 'dashboard.paymentReceived' : voicePreview.type === 'SALE' ? 'dashboard.saleRecorded' : 'dashboard.expenseRecorded')}
+                      </dd>
                     </>
-                  ) : (
-                    t('dashboard.confirmTransaction')
                   )}
-                </Button>
-              )}
-              <Button
-                type="button"
-                variant="outline"
-                size="lg"
-                disabled={previewActionBusy !== null}
-                onClick={clearVoicePreview}
-                className="flex-1 min-w-0 sm:min-w-[140px]"
-              >
-                <X className="h-4 w-4 mr-1" aria-hidden="true" />
-                {t('dashboard.cancel')}
-              </Button>
-            </div>
+                  {voicePreview.customerName && (
+                    <>
+                      <dt className="font-medium text-muted">{t(voicePreview.type === 'EXPENSE' ? 'dashboard.payee' : 'dashboard.customer')}</dt>
+                      <dd className="break-words font-medium text-forest">{voicePreview.customerName}</dd>
+                    </>
+                  )}
+                  {typeof voicePreview.amount === 'string' && (
+                    <>
+                      <dt className="font-medium text-muted">{t('dashboard.amount')}</dt>
+                      <dd className="text-base font-bold text-forest [overflow-wrap:anywhere]">{formatInrAmount(voicePreview.amount)}</dd>
+                    </>
+                  )}
+                  {voicePreview.paymentMethod && (
+                    <>
+                      <dt className="font-medium text-muted">{t('dashboard.paymentMethod')}</dt>
+                      <dd className="text-forest">
+                        {t(voicePreview.paymentMethod === 'CASH'
+                          ? 'dashboard.methodCash'
+                          : voicePreview.paymentMethod === 'UPI'
+                            ? 'dashboard.methodUpi'
+                            : voicePreview.paymentMethod === 'BANK_TRANSFER'
+                              ? 'dashboard.methodBankTransfer'
+                              : 'dashboard.methodOther')}
+                      </dd>
+                    </>
+                  )}
+                  {voicePreview.description && (
+                    <>
+                      <dt className="font-medium text-muted">{t('dashboard.description')}</dt>
+                      <dd className="break-words text-forest">{voicePreview.description}</dd>
+                    </>
+                  )}
+                </dl>
 
-            {voicePreview.state === 'confirmed' && (
-              <div className="rounded-lg border border-forest/10 bg-green-50 p-4 text-sm text-green-800" role="status">
-                <p className="font-medium flex items-center gap-2">
-                  <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-green-100 text-green-700" aria-hidden="true">✓</span>
-                  {t('dashboard.transactionRecorded')}
-                </p>
-                {voicePreview.customerId && (
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <Link
-                      href={`/customers/${voicePreview.customerId}`}
-                      className="inline-flex items-center gap-1.5 text-sm font-medium text-forest underline underline-offset-2 hover:text-forest-dark"
-                    >
-                      <span aria-hidden="true">→</span>
-                      {t('dashboard.viewCustomerLedger')}
-                    </Link>
-                    <Button type="button" variant="outline" size="sm" onClick={clearVoicePreview}>
-                      {t('dashboard.continue')}
-                    </Button>
+                {voicePreview.customerResolution && (
+                  <div className="mt-3 space-y-2 text-sm">
+                    {voicePreview.customerResolution.status === 'matched' && (
+                      <p className="rounded-md border border-forest/10 bg-beige-light p-2.5 font-medium text-forest" role="status">
+                        {t('dashboard.customerMatched')} <strong>{voicePreview.customerResolution.customerName}</strong>
+                      </p>
+                    )}
+                    {voicePreview.customerResolution.status === 'ambiguous' && (
+                      <div role="status" className="rounded-md border border-forest/15 bg-beige-light p-2.5">
+                        <p className="font-medium text-forest">{t('dashboard.ambiguousCustomer')}</p>
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          {voicePreview.customerResolution.candidates.map(candidate => (
+                            <Button
+                              key={candidate.id}
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={previewActionBusy !== null}
+                              onClick={() => void runPreviewAction('resolve', { customerId: candidate.id })}
+                            >
+                              {candidate.name}{candidate.phone ? ` · ${candidate.phone}` : ''}
+                            </Button>
+                          ))}
+                          <Button type="button" variant="link" size="sm" className="px-0" onClick={editVoicePreview}>
+                            {t('dashboard.enterManually')}
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+                    {voicePreview.customerResolution.status === 'unknown' && (
+                      <div role="status" className="rounded-md border border-forest/15 bg-beige-light p-2.5">
+                        <p className="font-medium text-forest">
+                          {t('dashboard.noCustomerFoundFor', { name: voicePreview.customerResolution.requestedName ?? voicePreview.customerName ?? '' })}
+                        </p>
+                        <p className="mt-1 text-xs text-muted">{t('dashboard.explicitCreateOnly')}</p>
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          <Button
+                            type="button"
+                            size="sm"
+                            disabled={previewActionBusy !== null || !voicePreview.customerResolution.requestedName}
+                            onClick={() => void runPreviewAction('create', { name: voicePreview.customerResolution?.requestedName ?? voicePreview.customerName })}
+                          >
+                            {previewActionBusy === 'create' ? t('dashboard.creatingCustomer') : t('dashboard.createCustomer')}
+                          </Button>
+                          <Button type="button" variant="link" size="sm" className="px-0" onClick={editVoicePreview}>
+                            {t('dashboard.enterManually')}
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+                    {voicePreview.customerResolution.status === 'created' && (
+                      <p className="rounded-md border border-forest/10 bg-beige-light p-2.5 font-medium text-forest" role="status">
+                        {t('dashboard.customerCreated')} <strong>{voicePreview.customerResolution.customerName}</strong>
+                      </p>
+                    )}
                   </div>
                 )}
-                <p className="mt-2 text-xs text-green-700">{t('dashboard.dashboardUpdated')}</p>
-              </div>
+
+                {['RECORD_PAYMENT', 'ADD_EXPENSE'].includes(voicePreview.intent)
+                  && voicePreview.missingFields.includes('paymentMethod') && (
+                    <div className="mt-3 space-y-2 rounded-md border border-forest/15 bg-beige-light p-3">
+                      <label htmlFor="voice-payment-method" className="text-sm font-medium text-forest">
+                        {t('dashboard.paymentMethodRequired')}
+                      </label>
+                      <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                        <select
+                          id="voice-payment-method"
+                          value={voicePaymentMethod}
+                          onChange={event => setVoicePaymentMethod(event.target.value as PreviewPaymentMethod | '')}
+                          disabled={previewActionBusy !== null}
+                          className="min-h-11 w-full rounded-sm border border-forest/60 bg-white px-3 text-sm text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+                        >
+                          <option value="">{t('dashboard.choosePaymentMethod')}</option>
+                          <option value="CASH">{t('dashboard.methodCash')}</option>
+                          <option value="UPI">{t('dashboard.methodUpi')}</option>
+                          <option value="BANK_TRANSFER">{t('dashboard.methodBankTransfer')}</option>
+                          <option value="OTHER">{t('dashboard.methodOther')}</option>
+                        </select>
+                        <Button
+                          type="button"
+                          disabled={previewActionBusy !== null || !voicePaymentMethod}
+                          onClick={() => void runPreviewAction('clarify', { paymentMethod: voicePaymentMethod })}
+                        >
+                          {previewActionBusy === 'clarify' ? t('dashboard.savingPaymentMethod') : t('dashboard.savePaymentMethod')}
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+
+                {missingFieldLabels.length > 0 && (
+                  <div role="status" className="mt-3 rounded-md border border-forest/15 bg-beige-light p-2.5 text-sm text-forest">
+                    <p className="font-medium">{t('dashboard.missingInformation')}</p>
+                    <p className="mt-0.5 text-xs text-muted">
+                      {t('dashboard.missingFieldsHint', { fields: missingFieldLabels.join(', ') })}
+                    </p>
+                  </div>
+                )}
+
+                {(isSupportedPreviewWrite(voicePreview) || missingFieldLabels.length > 0) && (
+                  <div className="mt-4 flex flex-wrap gap-2 border-t border-forest/10 pt-3">
+                    {isSupportedPreviewWrite(voicePreview) ? (
+                      <>
+                        <Button
+                          type="button"
+                          size="lg"
+                          disabled={previewActionBusy !== null}
+                          onClick={() => void runPreviewAction('confirm')}
+                          className="min-w-0 flex-1 sm:flex-initial"
+                        >
+                          {previewActionBusy === 'confirm' ? (
+                            <>
+                              <span className="mr-2 flex h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" />
+                              {t('dashboard.confirming')}
+                            </>
+                          ) : (
+                            t('dashboard.confirmTransaction')
+                          )}
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="lg"
+                          disabled={previewActionBusy !== null}
+                          onClick={editVoicePreview}
+                          className="min-w-0 flex-1 sm:flex-initial"
+                        >
+                          {t('dashboard.edit')}
+                        </Button>
+                      </>
+                    ) : (
+                      <Button type="button" variant="outline" onClick={retryVoiceCapture}>
+                        {t('dashboard.tryAgain')}
+                      </Button>
+                    )}
+                  </div>
+                )}
+              </>
             )}
           </section>}
-        </div>
       </ScrollReveal>
 
 <section id="financial-summary" tabIndex={-1} aria-labelledby="dashboard-summary-heading">
@@ -1626,25 +1584,25 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
             <PanelError panel={t('dashboard.summary')} retry={loadDashboard} focusTarget="financial-summary" retained={Boolean(summary)} />
           </div>
         )}
-        <ScrollReveal className="grid grid-cols-1 gap-2 min-[375px]:grid-cols-2 sm:gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+        <ScrollReveal className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-5">
           {statCards.map((card) => {
             const amount = formatInrAmount(summary?.[card.key]);
             const compactAmount = amount.length > 12;
             return (
-            <Card key={card.key} className="relative min-w-0 overflow-hidden p-3">
+            <Card key={card.key} className="min-w-0 p-3">
               <CardHeader className="flex-row items-start justify-between space-y-0 p-0">
-                <h3 className={`min-h-10 max-w-[9rem] text-sm font-medium leading-5 ${card.key === 'totalOutstanding' ? 'text-forest' : 'text-muted'}`}>
+                <h3 className="text-xs font-medium leading-4 text-muted sm:text-sm sm:leading-5">
                   {t(card.labelKey)}
                 </h3>
                 <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] ${card.color}`}>{card.icon}</div>
               </CardHeader>
               <CardContent className="mt-2 p-0">
                 {summaryState.status === 'loading' && !summary ? (
-                  <div aria-hidden="true" className="flex h-7 items-center">
+                  <div aria-hidden="true" className="flex h-6 items-center">
                     <span className="h-4 w-20 max-w-[80%] rounded-full bg-forest/10" />
                   </div>
                 ) : (
-                  <p className={`font-bold leading-7 text-forest [overflow-wrap:anywhere] ${compactAmount ? 'text-[clamp(0.8125rem,1.5vw,1rem)]' : 'text-[clamp(1.125rem,1.8vw,1.375rem)]'} ${card.key === 'totalOutstanding' ? 'border-l-2 border-purple pl-3' : ''}`}>
+                  <p className={`mt-1 font-bold tabular-nums leading-6 text-forest [overflow-wrap:anywhere] sm:text-lg ${compactAmount ? 'text-sm' : 'text-base'}`}>
                     {amount}
                   </p>
                 )}
@@ -1654,31 +1612,23 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
           })}
         </ScrollReveal>
 
-        <ScrollReveal delay={0.05} className="mt-5 rounded-[14px] border border-forest/10 bg-white p-3 sm:p-4">
-          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-            <div className="flex min-w-0 items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] bg-purple/10">
-                <List className="h-5 w-5 text-forest" aria-hidden="true" />
-              </div>
-              <div className="min-w-0">
-                <h3 className="text-base font-semibold text-forest">{t('dashboard.quickActions')}</h3>
-                <p className="mt-0.5 text-xs leading-5 text-muted">{t('dashboard.openDetailed')}</p>
-              </div>
-            </div>
-            <div className="grid grid-cols-1 gap-2 min-[375px]:grid-cols-2 sm:flex sm:flex-wrap">
+        <ScrollReveal delay={0.05} className="mt-4 rounded-[14px] border border-forest/10 bg-white p-3 sm:p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h3 className="text-sm font-semibold text-forest sm:text-base">{t('dashboard.quickActions')}</h3>
+            <div className="flex flex-wrap gap-2">
               <Link
                 href="/transactions"
-                className="inline-flex items-center gap-1.5 min-h-11 px-4 rounded-lg border border-forest/20 bg-white text-sm font-medium text-forest hover:bg-beige-light hover:border-forest/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest transition-colors"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-control border border-forest/20 bg-white px-3 text-sm font-medium text-forest transition-colors hover:border-forest/40 hover:bg-beige-light focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
               >
-                <List className="h-4 w-4" aria-hidden="true" />
-                {t('dashboard.viewAllTransactions')}
+                {t('dashboard.viewTransactions')}
+                <span aria-hidden="true">→</span>
               </Link>
               <Link
                 href="/customers"
-                className="inline-flex items-center gap-1.5 min-h-11 px-4 rounded-lg border border-forest/20 bg-white text-sm font-medium text-forest hover:bg-beige-light hover:border-forest/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest transition-colors"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-control border border-forest/20 bg-white px-3 text-sm font-medium text-forest transition-colors hover:border-forest/40 hover:bg-beige-light focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
               >
-                <Users className="h-4 w-4" aria-hidden="true" />
                 {t('dashboard.manageCustomers')}
+                <span aria-hidden="true">→</span>
               </Link>
             </div>
           </div>
@@ -1728,7 +1678,7 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                     <h3 id="customer-form-title" className="font-semibold text-forest">{t(customerEditor.mode === 'create' ? 'customer.addTitle' : 'customer.editTitle')}</h3>
                     {customerEditor.mode === 'edit' && (() => {
                       const customer = customers.find(item => item.id === customerEditor.customerId);
-                      return customer ? <p className="mt-1 text-xs text-muted">{t('customer.editing', { name: customer.name, id: customer.id })}</p> : null;
+                      return customer ? <p className="mt-1 text-xs text-muted">{t('customer.editing', { name: customer.name, id: '' })}</p> : null;
                     })()}
                   </div>
                   <div className="space-y-1">
@@ -1756,7 +1706,7 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                 }}>
                   <div>
                     <h3 id="delete-customer-title" className="font-semibold">{t('customer.deleteConfirm')}</h3>
-                    <p id="delete-customer-identity" className="mt-1 break-words text-sm">{deleteTarget.name}{deleteTarget.phone ? ` · ${deleteTarget.phone}` : ''}<span className="block text-xs">{t('customer.duplicateId', { id: deleteTarget.id })}</span></p>
+                    <p id="delete-customer-identity" className="mt-1 break-words text-sm">{deleteTarget.name}{deleteTarget.phone ? ` · ${deleteTarget.phone}` : ''}</p>
                   </div>
                   <p id="delete-customer-warning" className="text-sm">{t('customer.deleteWarning')}</p>
                   <div className="flex flex-wrap gap-2">
@@ -1803,7 +1753,6 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
               ) : filteredCustomers.length > 0 ? (
                 filteredCustomers.map(customer => {
                   const isOpen = selectedCustomerId === customer.id;
-                  const duplicate = (customerNameCounts.get(customer.name.trim().toLowerCase()) ?? 0) > 1;
                   const outstanding = formatInrAmount(customer.outstandingBalance);
                   return (
                     <div key={customer.id} className="space-y-2">
@@ -1812,7 +1761,6 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                           <div className="min-w-0 break-words">
                             <p className="text-sm font-semibold leading-5 text-forest">{customer.name}</p>
                             <p className="mt-0.5 text-xs leading-5 text-muted [overflow-wrap:anywhere]">{customer.phone || t('customer.noPhone')}</p>
-                            {duplicate && <p className="text-xs text-muted [overflow-wrap:anywhere]">{t('customer.duplicateId', { id: customer.id })}</p>}
                           </div>
                           <span className="shrink-0 whitespace-nowrap rounded-full bg-purple/10 px-2.5 py-0.5 text-xs font-semibold text-forest">
                             {t('customer.transactionCount', { count: String(customer.transactionCount) })}
@@ -1828,7 +1776,7 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                           variant="outline"
                           size="sm"
                           className="min-w-0 sm:min-w-[105px]"
-                          aria-label={t('customer.viewLedgerFor', { name: customer.name, phone: customer.phone ?? '', id: duplicate ? customer.id : '' })}
+                          aria-label={t('customer.viewLedgerFor', { name: customer.name, phone: customer.phone ? ` · ${customer.phone}` : '' })}
                           aria-expanded={isOpen}
                           aria-controls={isOpen ? `customer-ledger-${customer.id}` : undefined}
                           onClick={event => {
@@ -1843,8 +1791,8 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                           {t('customer.viewLedger')}
                         </Button>
                           <div className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1">
-                            <Button type="button" variant="link" size="sm" className="px-0 underline" aria-label={t('customer.editAccessible', { name: customer.name, id: duplicate ? `, ${t('customer.duplicateId', { id: customer.id })}` : '' })} disabled={mutationPending || mutationUncertain || financialOperationStatus !== 'idle'} onClick={event => openEditCustomer(customer, event.currentTarget)}>{t('common.edit')}</Button>
-                            <Button type="button" variant="link" size="sm" className="px-0 underline" aria-label={t('customer.deleteAccessible', { name: customer.name, phone: customer.phone ? ` · ${customer.phone}` : '', id: customer.id })} disabled={mutationPending || mutationUncertain || financialOperationStatus !== 'idle'} onClick={event => openDeleteConfirmation(customer, event.currentTarget)}>{t('common.delete')}</Button>
+                            <Button type="button" variant="link" size="sm" className="px-0 underline" aria-label={t('customer.editAccessible', { name: customer.name, phone: customer.phone ? ` · ${customer.phone}` : '' })} disabled={mutationPending || mutationUncertain || financialOperationStatus !== 'idle'} onClick={event => openEditCustomer(customer, event.currentTarget)}>{t('common.edit')}</Button>
+                            <Button type="button" variant="link" size="sm" className="px-0 underline" aria-label={t('customer.deleteAccessible', { name: customer.name, phone: customer.phone ? ` · ${customer.phone}` : '' })} disabled={mutationPending || mutationUncertain || financialOperationStatus !== 'idle'} onClick={event => openDeleteConfirmation(customer, event.currentTarget)}>{t('common.delete')}</Button>
                           </div>
                         </div>
                       </div>
@@ -1923,7 +1871,7 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                         <label htmlFor="manual-customer" className="text-sm font-medium text-forest">{t('dashboard.customerRequired')} {manualType === 'CREDIT' || manualType === 'PAYMENT' ? <span aria-hidden="true">*</span> : <span className="font-normal text-muted">{t('dashboard.optional')}</span>}</label>
                         <select id="manual-customer" value={manualCustomerId} onChange={event => { setManualCustomerId(event.target.value); setManualError(''); }} disabled={customerState.status !== 'success' || customers.length === 0} className="min-h-10 w-full min-w-0 rounded-sm border border-forest/60 bg-white px-3 text-sm text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest disabled:opacity-60">
                           <option value="">{customerState.status === 'loading' ? t('dashboard.loadingCustomers') : customers.length ? t('dashboard.chooseCustomer') : t('dashboard.noCustomersAvailable')}</option>
-                          {customers.map(customer => <option key={customer.id} value={customer.id}>{customer.name} · {customer.id}</option>)}
+                          {customers.map(customer => <option key={customer.id} value={customer.id}>{customer.name}{customer.phone ? ` · ${customer.phone}` : ''}</option>)}
                         </select>
                       </div>
                       <div className="min-w-0 space-y-0.5">
@@ -1950,7 +1898,7 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                       </div>
                       <dl className="grid gap-2 text-sm sm:grid-cols-[auto_1fr]">
                         <dt className="font-medium text-muted">{t('dashboard.type')}</dt><dd className="text-forest">{t(manualType === 'CREDIT' ? 'transaction.credit' : manualType === 'PAYMENT' ? 'transaction.payment' : manualType === 'SALE' ? 'transaction.sale' : 'transaction.expense')}</dd>
-                        {manualCustomer && <><dt className="font-medium text-muted">{t('dashboard.customer')}</dt><dd className="break-words text-forest">{manualCustomer.name} · {manualCustomer.id}</dd></>}
+                        {manualCustomer && <><dt className="font-medium text-muted">{t('dashboard.customer')}</dt><dd className="break-words text-forest">{manualCustomer.name}{manualCustomer.phone ? ` · ${manualCustomer.phone}` : ''}</dd></>}
                         <dt className="font-medium text-muted">{t('dashboard.amount')}</dt><dd className="text-[clamp(0.75rem,4vw,1.125rem)] font-semibold text-forest [overflow-wrap:anywhere]">{formatInrAmount(manualAmount)}</dd>
                         <dt className="font-medium text-muted">{t('dashboard.description')}</dt><dd className="break-words text-forest">{manualDescription.trim() || t('common.noDescription')}</dd>
                       </dl>
