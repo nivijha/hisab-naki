@@ -36,6 +36,7 @@ const intentType: Record<string, PreviewType> = {
 };
 const intents = new Set([
   'ADD_CREDIT', 'RECORD_PAYMENT', 'ADD_SALE', 'ADD_EXPENSE',
+  'CLARIFICATION_REQUIRED',
   'GET_BALANCE', 'GET_TOTAL_OUTSTANDING', 'GET_TODAY_TRANSACTIONS', 'GET_CUSTOMER_TRANSACTIONS',
 ]);
 

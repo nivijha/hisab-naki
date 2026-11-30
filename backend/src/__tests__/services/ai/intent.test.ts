@@ -144,9 +144,9 @@ describe('AI intent service - interpretTranscript', () => {
     assert.strictEqual(result.amount, 300);
   });
 
-  it('credit vs payment overlap: "diye" alone maps to RECORD_PAYMENT', async () => {
+  it('credit vs payment overlap: "Raju ko 500 diye" requires clarification', async () => {
     const result = await interpretTranscript('Raju ko 500 diye');
-    assert.strictEqual(result.intent, 'RECORD_PAYMENT');
+    assert.strictEqual(result.intent, 'CLARIFICATION_REQUIRED');
     assert.strictEqual(result.amount, 500);
   });
 
@@ -172,9 +172,9 @@ describe('AI intent service - interpretTranscript', () => {
   });
 
   // Customer-name extraction: multi-word name
-  it('extracts multi-word customer name', async () => {
+  it('keeps multi-word ko payment ambiguous', async () => {
     const result = await interpretTranscript('Raju Sharma ko 500 diye.');
-    assert.strictEqual(result.intent, 'RECORD_PAYMENT');
+    assert.strictEqual(result.intent, 'CLARIFICATION_REQUIRED');
     assert.strictEqual(result.customerName, 'Raju Sharma');
     assert.strictEqual(result.amount, 500);
   });
