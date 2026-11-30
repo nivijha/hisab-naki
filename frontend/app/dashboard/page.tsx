@@ -1150,8 +1150,8 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
         description={t('dashboard.subtitle')}
       />
 
-      <ScrollReveal className="surface-card p-4 sm:p-5">
-        <div className="flex flex-col gap-3 border-b border-forest/10 pb-4 sm:flex-row sm:items-start sm:justify-between">
+      <ScrollReveal className="surface-card p-3 sm:p-4">
+        <div className="flex flex-col gap-2 border-b border-forest/10 pb-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-beige text-forest" aria-hidden="true">
@@ -1175,7 +1175,7 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
           </Button>
         </div>
         <div className="text-center">
-          <div className="relative mt-4 flex flex-col items-center gap-3">
+          <div className="relative mt-3 flex flex-col items-center gap-2">
             <button
                 type="button"
                 onClick={startVoiceCapture}
@@ -1194,7 +1194,7 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
                 className={`voice-mic-button ${voicePhase === 'listening' ? 'is-listening' : ''} ${voicePhase === 'processing' ? 'is-processing' : ''} ${voicePhase === 'preview' ? 'has-preview' : ''} ${voicePhase === 'error' ? 'has-error' : ''} ${voicePhase === 'starting' ? 'is-starting' : ''}`}
               >
                 <span className="mic-motion flex h-full w-full items-center justify-center">
-                  <Mic aria-hidden="true" className="h-8 w-8" fill="none" />
+                  <Mic aria-hidden="true" className="h-7 w-7" fill="none" />
                 </span>
               </button>
               {voicePhase === 'idle' && (
@@ -1241,13 +1241,10 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
               {voicePhase === 'error' && (
                 <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-full px-4 py-1.5">{t(voiceFeedback)}</p>
               )}
-              {voicePhase === 'idle' && !voiceTranscript && !voicePreview && (
-                <p className="text-sm text-muted">{t('dashboard.tapToSpeak')}</p>
-              )}
             </div>
           </div>
 
-          <div id="voice-feedback" className="mt-4 min-h-[2.5rem] text-sm text-forest" aria-live="polite" aria-atomic="true">
+          <div id="voice-feedback" className="mt-2 min-h-[1.5rem] text-sm text-forest" aria-live="polite" aria-atomic="true">
             {voicePhase === 'idle' && !voiceTranscript && !voicePreview ? (
               <p className="text-muted">{t('dashboard.subtitle')}</p>
             ) : (
@@ -1255,12 +1252,12 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
             )}
           </div>
 
-          {voiceTranscript && <div className="mt-4 rounded-md border border-forest/10 bg-white p-3 text-left">
+          {voiceTranscript && <div className="mt-3 rounded-md border border-forest/10 bg-white p-3 text-left">
             <p className="text-xs font-medium uppercase tracking-wide text-muted">{t('dashboard.recognized')}</p>
             <p className="mt-1 [overflow-wrap:anywhere] text-sm text-forest">{voiceTranscript}</p>
           </div>}
 
-          <div className="mt-4 border-t border-forest/10 pt-4 text-left">
+          <div className="mt-3 border-t border-forest/10 pt-3 text-left">
             <p className="text-xs font-semibold uppercase tracking-wide text-muted">{t('dashboard.tryExample')}</p>
             <ul className="mt-2 flex flex-wrap gap-2" role="list">
               <li className="inline-flex min-h-11 items-center gap-2 rounded-control border border-forest/10 bg-beige-light px-3 py-2 text-sm leading-5 text-forest">
