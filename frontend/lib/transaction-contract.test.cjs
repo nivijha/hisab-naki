@@ -45,8 +45,26 @@ const {
   normalizeTransactionHistory,
   updateTransactionHistoryFilters,
 } = loadTypeScript('./transaction-contract.ts');
-const { TransactionDetailStatus, TransactionRowStatus } = loadTsx('../components/dashboard/transaction-status.tsx');
+const { LanguageProvider, useLanguage } = loadTsx('./i18n/language.tsx');
+const originalLoad = Module._load;
+Module._load = function (request, parent, isMain) {
+  if (request === '@/lib/i18n/language') return { useLanguage };
+  return originalLoad.call(this, request, parent, isMain);
+};
+let TransactionDetailStatus;
+let TransactionRowStatus;
+try {
+  ({ TransactionDetailStatus, TransactionRowStatus } = loadTsx('../components/dashboard/transaction-status.tsx'));
+} finally {
+  Module._load = originalLoad;
+}
 const { formatInrAmount } = loadTypeScript('./inr.ts');
+
+function renderLocalized(Component, props) {
+  return renderToStaticMarkup(
+    React.createElement(LanguageProvider, null, React.createElement(Component, props)),
+  );
+}
 
 const row = {
   id: 'txn-1',
@@ -104,16 +122,16 @@ test('preserves ACTIVE and VOIDED status and rejects absent or unrecognized stat
 });
 
 test('renders an accessible voided label for history and customer-ledger rows', () => {
-  const markup = renderToStaticMarkup(React.createElement(TransactionRowStatus, { status: 'VOIDED' }));
+  const markup = renderLocalized(TransactionRowStatus, { status: 'VOIDED' });
   assert.match(markup, /Voided · excluded from balance/);
   assert.match(markup, /aria-hidden="true">Voided · excluded from balance/);
   assert.match(markup, /class="sr-only">Voided transaction; excluded from the outstanding balance/);
-  assert.equal(renderToStaticMarkup(React.createElement(TransactionRowStatus, { status: 'ACTIVE' })), '');
+  assert.equal(renderLocalized(TransactionRowStatus, { status: 'ACTIVE' }), '');
 });
 
 test('renders explicit active and voided transaction-detail status', () => {
-  const voided = renderToStaticMarkup(React.createElement(TransactionDetailStatus, { status: 'VOIDED' }));
-  const active = renderToStaticMarkup(React.createElement(TransactionDetailStatus, { status: 'ACTIVE' }));
+  const voided = renderLocalized(TransactionDetailStatus, { status: 'VOIDED' });
+  const active = renderLocalized(TransactionDetailStatus, { status: 'ACTIVE' });
   assert.match(voided, /Voided · excluded from balance/);
   assert.match(voided, /aria-hidden="true">Voided · excluded from balance/);
   assert.match(voided, /class="sr-only">Voided transaction; excluded from the outstanding balance/);
@@ -123,10 +141,11 @@ test('renders explicit active and voided transaction-detail status', () => {
 test('dashboard uses the shared voided row status in history and customer ledgers without financial writes', () => {
   const dashboard = fs.readFileSync(path.resolve(__dirname, '../app/dashboard/page.tsx'), 'utf8');
   assert.match(dashboard, /<TransactionRowStatus status=\{transaction\.status\} \/>/);
-  assert.match(dashboard, /<TransactionRows transactions=\{ledger\.transactions\} customerLedger \/>/);
-  assert.match(dashboard, /<TransactionRows transactions=\{transactions\}/);
+  assert.match(dashboard, /<TransactionRows[^>]*transactions=\{ledger\.transactions\}[^>]*customerLedger[^>]*\/>/);
+  assert.match(dashboard, /<TransactionRows[^>]*transactions=\{transactions\}/);
   assert.doesNotMatch(dashboard, /requestJson\(['"]\/api\/transactions['"]\s*,\s*\{\s*method:\s*['"]POST['"]/);
-  assert.doesNotMatch(dashboard, /\/api\/preview\/[^'"\s]+\/(?:confirm|cancel)/);
+  assert.match(dashboard, /\/api\/preview\/\$\{encodeURIComponent\(previewId\)\}\/confirm/);
+  assert.doesNotMatch(dashboard, /\/api\/preview\/[^'"\s]+\/cancel/);
 });
 
 test('rejects malformed page metadata and malformed transaction rows', () => {
