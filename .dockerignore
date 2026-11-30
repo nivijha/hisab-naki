@@ -1,0 +1,29 @@
+# VCS / CI metadata
+.git
+.github
+.gitignore
+
+# Dependencies and build output are recreated inside the image
+**/node_modules
+frontend/.next
+frontend/tsconfig.tsbuildinfo
+backend/dist
+
+# Local environment files carry real credentials and must never enter an image
+.env
+.env.*
+**/.env
+**/.env.*
+
+# Local scratch and audit artifacts
+tmp.mjs
+**/*.log
+frontend/responsive-audit.js
+frontend/responsive-audit-results.json
+playwright-report
+test-results
+
+# Test sources are not needed to build or run the app
+**/__tests__
+**/*.test.ts
+**/*.test.cjs

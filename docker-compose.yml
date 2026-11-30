@@ -1,0 +1,87 @@
+name: hisab-naki
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: hisabnaki
+      # Local demo database only: trust auth means no password is stored in
+      # the compose file, the image, or any volume.
+      POSTGRES_HOST_AUTH_METHOD: trust
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d hisabnaki"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      NODE_ENV: production
+      # The repo's staging convention: allows PROTOTYPE_SIGNUP_ENABLED.
+      APP_ENV: staging
+      PORT: "4000"
+      DATABASE_URL: postgresql://postgres@db:5432/hisabnaki?schema=public
+      CORS_ORIGIN: http://localhost:3000,http://127.0.0.1:3000
+      # Local demo runs over plain HTTP, so the session cookie must not be Secure.
+      SESSION_COOKIE_SECURE: "false"
+      # Password-based signup for evaluators; no phone gateway is configured.
+      PROTOTYPE_SIGNUP_ENABLED: "true"
+      DASHBOARD_BUSINESS_NAME: HisabNaki Demo
+    ports:
+      - "4000:4000"
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      # Generated JWT/OTP secrets live here so they survive restarts.
+      - backend-runtime:/app/.runtime
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:4000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:4000
+    ports:
+      - "3000:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+
+volumes:
+  db-data:
+  backend-runtime:
