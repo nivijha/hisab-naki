@@ -1,30 +1,32 @@
 // Tests for spoken language detection in intentService
-import { interpretTranscript } from '../../../../src/services/ai/intentService';
+import { describe, it } from 'node:test';
+import assert from 'node:assert';
+import { interpretTranscript } from '../../../../src/services/ai/intentService.js';
 
 describe('Spoken language detection', () => {
-  test('detects English transcript', async () => {
+  it('detects English transcript', async () => {
     const result = await interpretTranscript('Ravi gave me 1000 rupees.');
-    expect(result.spokenLanguage).toBe('EN');
+    assert.strictEqual(result.spokenLanguage, 'EN');
   });
 
-  test('detects Hindi Devanagari transcript', async () => {
+  it('detects Hindi Devanagari transcript', async () => {
     const result = await interpretTranscript('रवि ने 1000 रुपये दिए।');
-    expect(result.spokenLanguage).toBe('HI');
+    assert.strictEqual(result.spokenLanguage, 'HI');
   });
 
-  test('detects Roman Hindi transcript', async () => {
+  it('detects Roman Hindi transcript', async () => {
     const result = await interpretTranscript('Ravi ne 1000 rupaye diye.');
-    expect(result.spokenLanguage).toBe('ROMAN_HI');
+    assert.strictEqual(result.spokenLanguage, 'ROMAN_HI');
   });
 
-  test('detects Hinglish (mixed cues) transcript', async () => {
+  it('detects Hinglish (mixed cues) transcript', async () => {
     const result = await interpretTranscript('Ravi ko 500 rupaye udhaar diye.');
-    expect(result.spokenLanguage).toBe('HINGLISH');
+    assert.strictEqual(result.spokenLanguage, 'HINGLISH');
   });
 
-  test('detects mixed script transcript', async () => {
+  it('detects mixed script transcript', async () => {
     const result = await interpretTranscript('Ravi ने 500 rupees दिया.');
     // Contains both Devanagari and English cues, should be MIXED
-    expect(result.spokenLanguage).toBe('MIXED');
+    assert.strictEqual(result.spokenLanguage, 'MIXED');
   });
 });

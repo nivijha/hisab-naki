@@ -145,10 +145,10 @@ describe('AI intent service - interpretTranscript', () => {
     assert.strictEqual(result.amount, '300');
   });
 
-  it('credit vs payment overlap: "diye" alone maps to RECORD_PAYMENT', async () => {
+  it('credit vs payment overlap: "diye" alone stays ambiguous', async () => {
     const result = await interpretTranscript('Raju ko 500 diye');
-    assert.strictEqual(result.intent, 'RECORD_PAYMENT');
-    assert.strictEqual(result.amount, 500);
+    assert.strictEqual(result.intent, 'CLARIFICATION_REQUIRED');
+    assert.strictEqual(result.amount, '500');
   });
 
   it('balance query with "udhaar" is not classified as credit', async () => {
