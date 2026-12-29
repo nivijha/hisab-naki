@@ -97,3 +97,19 @@ test('maps expired previews without retrying confirmation', async () => {
   assert.equal(requests.length, 1);
   assert.equal(requests[0].method, 'POST');
 });
+
+test('cancels a pending preview without calling confirm', async () => {
+  apiClient.clearSession();
+  apiClient.setBusinessContext('business-alpha');
+  const requests = [];
+  globalThis.fetch = async (url, init) => {
+    requests.push({ url: String(url), method: init.method });
+    return new Response(JSON.stringify({ ok: true, data: { id: 'p1', state: 'cancelled' } }), { status: 200 });
+  };
+  const response = await apiClient.requestJson('/api/preview/p1/cancel', { method: 'POST' }, 'business');
+  assert.equal(response.ok, true);
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].url.endsWith('/api/preview/p1/cancel'), true);
+  assert.equal(requests[0].method, 'POST');
+  assert.equal(requests.some(r => r.url.endsWith('/confirm')), false);
+});

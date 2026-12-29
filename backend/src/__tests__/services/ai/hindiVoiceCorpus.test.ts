@@ -26,7 +26,7 @@ describe('Hindi/Hinglish voice parser corpus', () => {
     for (const [transcript, intent] of cases) {
       const parsed = await interpretTranscript(transcript);
       assert.strictEqual(parsed.intent, intent, transcript);
-      assert.strictEqual(parsed.missingFields.includes('intent'), intent === 'CLARIFICATION_REQUIRED' ? true : false, transcript);
+      assert.strictEqual(parsed.missingFields.includes('transactionType'), intent === 'CLARIFICATION_REQUIRED' ? true : false, transcript);
     }
   });
 
@@ -59,20 +59,20 @@ describe('Hindi/Hinglish voice parser corpus', () => {
   });
 
   it('parses explicit Hindi and mixed number expressions', () => {
-    const cases: Array<[string, number]> = [
-      ['ek sau', 100],
-      ['paanch sau', 500],
-      ['ek hazaar', 1000],
-      ['dedh hazaar', 1500],
-      ['dhai hazaar', 2500],
-      ['saade teen hazaar', 3500],
-      ['do hazaar paanch sau', 2500],
-      ['pachchis sau', 2500],
-      ['ek lakh', 100000],
-      ['sawa lakh', 125000],
-      ['1.5 hazaar', 1500],
-      ['2500 rupaye', 2500],
-      ['२५०० रुपये', 2500],
+    const cases: Array<[string, string]> = [
+      ['ek sau', '100'],
+      ['paanch sau', '500'],
+      ['ek hazaar', '1000'],
+      ['dedh hazaar', '1500'],
+      ['dhai hazaar', '2500'],
+      ['saade teen hazaar', '3500'],
+      ['do hazaar paanch sau', '2500'],
+      ['pachchis sau', '2500'],
+      ['ek lakh', '100000'],
+      ['sawa lakh', '125000'],
+      ['1.5 hazaar', '1500'],
+      ['2500 rupaye', '2500'],
+      ['२५०० रुपये', '2500'],
     ];
     for (const [spoken, expected] of cases)
       assert.strictEqual(parseSpokenNumber(spoken), expected, spoken);
@@ -110,7 +110,7 @@ describe('Hindi/Hinglish voice parser corpus', () => {
     const parsed = await interpretTranscript('Ravi ko ek hazaar diye.');
     assert.strictEqual(parsed.intent, 'CLARIFICATION_REQUIRED');
     assert.strictEqual(parsed.customerName, 'Ravi');
-    assert.strictEqual(parsed.amount, 1000);
-    assert.ok(parsed.missingFields.includes('intent'));
+    assert.strictEqual(parsed.amount, '1000');
+    assert.ok(parsed.missingFields.includes('transactionType'));
   });
 });

@@ -145,10 +145,10 @@ describe('AI intent service - interpretTranscript', () => {
     assert.strictEqual(result.amount, '300');
   });
 
-  it('credit vs payment overlap: "diye" alone maps to RECORD_PAYMENT', async () => {
+  it('credit vs payment overlap: "diye" alone stays ambiguous', async () => {
     const result = await interpretTranscript('Raju ko 500 diye');
-    assert.strictEqual(result.intent, 'RECORD_PAYMENT');
-    assert.strictEqual(result.amount, 500);
+    assert.strictEqual(result.intent, 'CLARIFICATION_REQUIRED');
+    assert.strictEqual(result.amount, '500');
   });
 
   it('balance query with "udhaar" is not classified as credit', async () => {
@@ -332,6 +332,30 @@ describe('AI intent service - interpretTranscript', () => {
     assert.strictEqual(result.originalTranscript, 'रवि ने 2000 का आटा लिया');
     assert.ok(result.description);
     assert.ok(result.missingFields.includes('transactionType'));
+  });
+
+  it('keeps supplier payment cues ambiguous instead of classifying them as expenses', async () => {
+    const result = await interpretTranscript('Ravi ko 500 rupaye diye, payment to supplier');
+    assert.strictEqual(result.intent, 'CLARIFICATION_REQUIRED');
+    assert.strictEqual(result.customerName, 'Ravi');
+    assert.strictEqual(result.amount, '500');
+    assert.ok(result.description?.toLowerCase().includes('supplier'));
+    assert.strictEqual(result.spokenLanguage, 'HINGLISH');
+    assert.ok(result.missingFields.includes('transactionType'));
+  });
+
+  it('interprets transactions without external AI credentials', async () => {
+    const previousGeminiKey = process.env.GEMINI_API_KEY;
+    delete process.env.GEMINI_API_KEY;
+    try {
+      const result = await interpretTranscript('Raju ko 450 rupaye ka samaan udhaar diya.');
+      assert.strictEqual(result.intent, 'ADD_CREDIT');
+      assert.strictEqual(result.customerName, 'Raju');
+      assert.strictEqual(result.amount, '450');
+    } finally {
+      if (previousGeminiKey === undefined) delete process.env.GEMINI_API_KEY;
+      else process.env.GEMINI_API_KEY = previousGeminiKey;
+    }
   });
 
   it('extracts names and amounts independently of the resolved transaction type', async () => {
