@@ -15,7 +15,7 @@ export function FinalCta() {
           </div>
           <Link
             href="/dashboard"
-            className="motion-interactive inline-flex min-h-12 items-center justify-center gap-3 rounded-sm bg-forest px-5 text-sm font-semibold text-beige hover:bg-forest-light focus-visible:outline-offset-4"
+            className="motion-interactive inline-flex min-h-12 items-center justify-center gap-3 rounded-sm bg-forest px-5 text-sm font-semibold text-white hover:bg-forest-light focus-visible:outline-offset-4"
           >
             Open HisabNaki <ArrowRight aria-hidden="true" className="arrow-motion h-4 w-4" />
           </Link>

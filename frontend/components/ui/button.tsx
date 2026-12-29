@@ -15,10 +15,10 @@ const base =
   'inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-control text-sm font-semibold transition-[color,background-color,border-color,transform] duration-200 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest disabled:pointer-events-none disabled:opacity-50 disabled:transform-none motion-safe:hover:-translate-y-0.5 motion-safe:active:translate-y-0 motion-safe:active:scale-[0.98]';
 
 const variants: Record<Variant, string> = {
-  default: 'bg-purple text-forest-dark hover:bg-purple-dark hover:text-beige',
-  destructive: 'border border-forest-dark/20 bg-forest-dark text-beige hover:bg-forest',
+  default: 'bg-forest text-white hover:bg-forest-light',
+  destructive: 'border border-error/20 bg-error text-white hover:bg-error/90',
   outline: 'border border-forest/20 bg-white text-forest hover:border-forest/40 hover:bg-beige-light',
-  secondary: 'border border-beige-dark bg-beige text-forest hover:bg-beige-dark',
+  secondary: 'bg-purple text-forest-dark hover:bg-purple-dark',
   ghost: 'text-forest/80 hover:bg-beige-light hover:text-forest',
   link: 'text-forest underline-offset-4 hover:text-forest-dark hover:underline',
 };

@@ -10,31 +10,52 @@ Premium, editorial, minimal, confident, clean, technically sophisticated. Not co
 
 ## Brand Color Palette (Strict)
 
-| Token | Hex | HSL | Usage | Distribution |
-|-------|-----|-----|-------|--------------|
-| `--color-primary` | `#183D32` | hsl(156, 33%, 16%) | Forest Green — hero bg, nav/header, footer, dark sections, primary surfaces | 60% |
-| `--color-secondary` | `#F1E8D8` | hsl(38, 58%, 90%) | Warm Beige — alternating sections, cards, feature backgrounds, breathing room | 30% |
-| `--color-accent` | `#A78BCE` | hsl(276, 38%, 68%) | Soft Purple — primary CTAs, highlights, active nav, badges, interactive icons | 10% |
+| Token | Hex | Usage | Distribution |
+|-------|-----|-------|--------------|
+| `--color-primary` / `forest` | `#243B83` | Deep Cobalt Blue — hero bg, nav/header, sidebar, footer, primary buttons, dark sections, primary surfaces | 60% |
+| `--color-background` / `beige` | `#F8F5EA` | Warm Background — page bg, alternating sections, cards, breathing room | 30% |
+| `--color-accent` / `purple` | `#F2C94C` | Butter Yellow — primary CTAs (secondary buttons), highlights, active nav, badges, mic button, interactive icons | 10% |
 
 Supporting tonal variations:
-- Forest Green dark: `#0E1F19` — pressed states, subtle depth
-- Forest Green light: `#2A5A4A` — subtle panel depth on forest
-- Forest Green hover: `#224E40` — interactive hover
-- Warm Beige dark: `#E5D9C2` — borders on beige
-- Warm Beige light: `#F7F2E8` — subtle surface
-- Soft Purple dark: `#8F6FB8` — pressed/hover accent
-- Soft Purple light: `#D3C4E2` — subtle accent background
+- Deep Cobalt dark: `#172554` — pressed states, subtle depth, primary text
+- Royal Blue: `#4169C9` — hover states, hover accent
+- Warm Background dark: `#E5E1D5` — borders on warm background
+- Light Yellow: `#FFF4CC` — subtle accent surface
+- Light Blue: `#E8EEFF` — table headers, subtle panel backgrounds
 
 Text contrast rules:
-- On forest: use cream `#F1E8D8` or white
-- On beige: use forest `#183D32`
-- On purple: use forest `#183D32`
+- On cobalt: use cream `#F8F5EA` or white `#FFFFFF`
+- On warm background: use cobalt `#243B83`
+- On butter yellow: use deep cobalt `#172554`
+
+Supporting colours:
+- Background: `#F8F5EA`
+- Surface / Cards: `#FFFFFF`
+- Light Blue: `#E8EEFF`
+- Light Yellow: `#FFF4CC`
+- Border: `#E5E1D5`
+
+Text colours:
+- Primary Text: `#172554`
+- Secondary Text: `#64748B`
+- Muted Text: `#94A3B8`
+- White Text: `#FFFFFF`
+
+Status colours (semantic — preserved):
+- Success: `#16845B`
+- Error: `#DC4545`
+- Warning: `#E9A23B`
+- Information: `#4169C9`
 
 Tailwind mapping:
-- `bg-forest` / `text-forest` → `#183D32`
-- `bg-beige` / `text-beige` → `#F1E8D8`
-- `bg-purple` / `text-purple` → `#A78BCE`
-- `hover:bg-purple-dark` → `#8F6FB8`
+- `bg-forest` / `text-forest` → `#243B83` (Deep Cobalt Blue)
+- `bg-beige` / `text-beige` → `#F8F5EA` (Warm Background) — text-on-dark uses `text-white`
+- `bg-purple` / `text-purple` → `#F2C94C` (Butter Yellow)
+- `hover:bg-forest-light` → `#4169C9` (Royal Blue)
+- `hover:bg-purple-dark` → `#4169C9` (Royal Blue)
+- `text-forest-dark` → `#172554` (Deep Cobalt text on yellow)
+- `border-forest/*` → cobalt-tinted borders
+- `bg-success` → `#16845B`, `bg-error` → `#DC4545`, `bg-warning` → `#E9A23B`, `bg-info` → `#4169C9`
 
 ## Typography
 Font: **Inter** (via `next/font/google`), weights 400/500/600/700.

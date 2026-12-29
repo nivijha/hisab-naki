@@ -254,9 +254,9 @@ export default function LoginPage() {
                     className={`
                       rounded-md border p-3 text-sm leading-5
                       ${invalidField
-                        ? 'border-forest/30 bg-red-50 text-red-800'
+                        ? 'border-error/30 bg-error/10 text-error'
                         : signupVerified
-                        ? 'border-forest/15 bg-green-50 text-green-800'
+                        ? 'border-success/30 bg-success/10 text-success'
                         : 'border-forest/15 bg-beige-light text-forest'}
                     `}
                   >

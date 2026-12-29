@@ -5,7 +5,7 @@ import { VoiceWaveform } from '@/components/ui/voice-waveform';
 
 export function Hero() {
   return (
-    <section className="bg-forest pb-16 pt-28 text-beige lg:pb-24 lg:pt-36">
+    <section className="bg-forest pb-16 pt-28 text-white lg:pb-24 lg:pt-36">
       <div className="site-container">
         <div className="grid items-center gap-12 lg:grid-cols-[0.88fr_1.12fr] lg:gap-14">
           <div className="max-w-[35rem]">
@@ -15,11 +15,11 @@ export function Hero() {
             </ScrollReveal>
 
             <ScrollReveal delay={0.1}>
-              <h1 className="mb-6 font-serif text-[2.75rem] font-semibold leading-[1.06] tracking-[-0.035em] text-beige text-balance sm:text-5xl xl:text-[3.65rem]">
+              <h1 className="mb-6 font-serif text-[2.75rem] font-semibold leading-[1.06] tracking-[-0.035em] text-white text-balance sm:text-5xl xl:text-[3.65rem]">
                 Your shop’s hisaab,
                 <br className="hidden sm:block" /> just say it.
               </h1>
-              <p className="max-w-[34rem] text-base leading-7 text-beige sm:text-lg sm:leading-8">
+              <p className="max-w-[34rem] text-base leading-7 text-white sm:text-lg sm:leading-8">
                 Record udhaar, payments and daily sales in Hindi or English. Check every entry before it reaches your books.
               </p>
             </ScrollReveal>
@@ -31,7 +31,7 @@ export function Hero() {
               >
                 Open your ledger <MoveRight aria-hidden="true" className="arrow-motion h-4 w-4" />
               </Link>
-              <Link href="#how-it-works" className="motion-interactive inline-flex min-h-12 items-center gap-2 text-sm font-medium text-beige underline decoration-beige/50 underline-offset-4 transition-colors hover:decoration-beige">
+              <Link href="#how-it-works" className="motion-interactive inline-flex min-h-12 items-center gap-2 text-sm font-medium text-white underline decoration-beige/50 underline-offset-4 transition-colors hover:decoration-beige">
                 See how it works <ArrowDownRight aria-hidden="true" className="arrow-motion h-4 w-4" />
               </Link>
             </ScrollReveal>
@@ -90,7 +90,7 @@ export function Hero() {
                     <span className="inline-flex items-center gap-1 text-xs font-semibold text-forest">
                       <ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5" /> Credit
                     </span>
-                    <span className="bg-forest px-3 py-2 text-xs font-semibold text-beige">Confirm</span>
+                    <span className="bg-forest px-3 py-2 text-xs font-semibold text-white">Confirm</span>
                   </div>
                 </div>
               </div>

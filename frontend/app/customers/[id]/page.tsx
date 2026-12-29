@@ -156,7 +156,7 @@ function TransactionRows({ transactions, customerLedger = false }: {
               {formatInrAmount(transaction.amount)}
             </p>
             <p className={`mt-0.5 inline-block max-w-full rounded-full px-2 text-xs font-medium ${
-              transaction.status === 'VOIDED' ? 'bg-beige-light text-muted' : transaction.type === 'PAYMENT' ? 'bg-purple/10 text-forest' : transaction.type === 'CREDIT' ? 'bg-beige text-forest' : 'text-muted'
+              transaction.status === 'VOIDED' ? 'bg-error/20 text-error' : transaction.type === 'PAYMENT' ? 'bg-success/10 text-success' : transaction.type === 'CREDIT' ? 'bg-warning/10 text-warning' : transaction.type === 'SALE' ? 'bg-info/10 text-info' : 'bg-error/10 text-error'
             }`}>
               {transaction.status === 'VOIDED'
                 ? t('transaction.voidedType', { type: t(transaction.type === 'PAYMENT' ? 'transaction.repays' : transaction.type === 'CREDIT' ? 'transaction.creditLabel' : transaction.type === 'SALE' ? 'transaction.saleLabel' : 'transaction.expenseLabel') })

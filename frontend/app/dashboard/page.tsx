@@ -260,7 +260,7 @@ function TransactionRows({ transactions, customerLedger = false, onViewDetails, 
               {formatInrAmount(transaction.amount)}
             </p>
             <p className={`mt-0.5 inline-block max-w-full rounded-full px-2 text-xs font-medium ${
-              transaction.status === 'VOIDED' ? 'bg-beige-light text-muted' : transaction.type === 'PAYMENT' ? 'bg-purple/10 text-forest' : transaction.type === 'CREDIT' ? 'bg-beige text-forest' : 'text-muted'
+              transaction.status === 'VOIDED' ? 'bg-error/20 text-error' : transaction.type === 'PAYMENT' ? 'bg-success/10 text-success' : transaction.type === 'CREDIT' ? 'bg-warning/10 text-warning' : transaction.type === 'SALE' ? 'bg-info/10 text-info' : 'bg-error/10 text-error'
             }`}>
               {transaction.status === 'VOIDED'
                 ? t('transaction.voidedType', { type: t(transaction.type === 'PAYMENT' ? 'transaction.repays' : transaction.type === 'CREDIT' ? 'transaction.creditLabel' : transaction.type === 'SALE' ? 'transaction.saleLabel' : 'transaction.expenseLabel') })
@@ -1257,9 +1257,9 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
             )}
             {voicePhase === 'preview' && <p className="text-sm text-forest">{t('dashboard.previewReady')}</p>}
             {voicePhase === 'error' && (
-              <div role="alert" className="flex flex-col items-center gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+              <div role="alert" className="flex flex-col items-center gap-2 rounded-md border border-error/30 bg-error/10 px-3 py-2 text-sm text-error">
                 <p>{t(voiceFeedback)}</p>
-                {voiceErrorDetail && <p className="text-xs text-red-700/80">{voiceErrorDetail}</p>}
+                {voiceErrorDetail && <p className="text-xs text-error/80">{voiceErrorDetail}</p>}
                 <Button type="button" variant="outline" size="sm" onClick={retryVoiceCapture}>
                   {t('dashboard.retry')}
                 </Button>
@@ -1290,7 +1290,7 @@ return (<div className="min-w-0 space-y-6 sm:space-y-8">
 
           {voicePreview && <section aria-labelledby="voice-preview-title" className="mt-5 rounded-xl border border-forest/15 bg-white p-4 sm:p-5">
             {voicePreview.state === 'confirmed' ? (
-              <div className="space-y-2 text-sm text-green-800" role="status">
+              <div className="space-y-2 text-sm text-success" role="status">
                 <h3 id="voice-preview-title" className="font-semibold text-forest">{t('dashboard.transactionRecorded')}</h3>
                 <p>{t('dashboard.dashboardUpdated')}</p>
                 <div className="flex flex-wrap gap-2 pt-1">

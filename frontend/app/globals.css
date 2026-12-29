@@ -5,34 +5,34 @@
 @layer base {
   :root {
     color-scheme: light;
-    --forest: #183d32;
-    --forest-dark: #0e1f19;
-    --forest-light: #2a5a4a;
-    --forest-hover: #224e40;
-    --beige: #f1e8d8;
-    --beige-dark: #e5d9c2;
-    --beige-light: #f7f2e8;
-    --purple: #a78bce;
-    --purple-dark: #8f6fb8;
-    --purple-light: #d3c4e2;
+    --forest: #243b83;
+    --forest-dark: #172554;
+    --forest-light: #4169c9;
+    --forest-hover: #4169c9;
+    --beige: #f8f5ea;
+    --beige-dark: #e5e1d5;
+    --beige-light: #fff4cc;
+    --purple: #f2c94c;
+    --purple-dark: #4169c9;
+    --purple-light: #fff4cc;
     --white: #ffffff;
-    --ink-muted: #52665b;
-    --line: rgba(24, 61, 50, 0.18);
-    --background: 38 58% 90%;
-    --foreground: 155 43% 17%;
+    --ink-muted: #64748b;
+    --line: rgba(36, 59, 131, 0.18);
+    --background: 47 50% 94%;
+    --foreground: 225 57% 33%;
     --card: 0 0% 100%;
-    --card-foreground: 155 43% 17%;
-    --primary: 155 43% 17%;
-    --primary-foreground: 38 58% 90%;
-    --secondary: 38 58% 90%;
-    --secondary-foreground: 155 43% 17%;
-    --muted: 38 58% 90%;
-    --muted-foreground: 155 11% 37%;
-    --accent: 267 39% 68%;
-    --accent-foreground: 155 43% 17%;
-    --border: 155 43% 17% / 0.14;
-    --input: 155 43% 17% / 0.22;
-    --ring: 267 39% 68%;
+    --card-foreground: 225 57% 33%;
+    --primary: 225 57% 33%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 47 50% 94%;
+    --secondary-foreground: 225 57% 33%;
+    --muted: 215 20% 65%;
+    --muted-foreground: 215 20% 65%;
+    --accent: 45 86% 62%;
+    --accent-foreground: 225 57% 33%;
+    --border: 45 23% 87%;
+    --input: 45 23% 87% / 0.22;
+    --ring: 225 57% 33%;
     --radius-control: 10px;
     --radius-surface: 14px;
     --radius: 0.75rem;
@@ -187,7 +187,7 @@
     gap: 0.5rem;
     min-height: 2.75rem;
     text-decoration: underline;
-    text-decoration-color: rgba(24, 61, 50, 0.35);
+    text-decoration-color: rgba(36, 59, 131, 0.35);
     text-underline-offset: 4px;
   }
 
@@ -236,14 +236,14 @@
 
   .surface-card {
     background-color: var(--white);
-    border: 1px solid rgba(24, 61, 50, 0.12);
+    border: 1px solid rgba(36, 59, 131, 0.12);
     border-radius: var(--radius-surface);
     min-width: 0;
   }
 
   .dialog-surface {
     background-color: var(--beige-light);
-    border: 1px solid rgba(24, 61, 50, 0.2);
+    border: 1px solid rgba(36, 59, 131, 0.2);
     border-radius: var(--radius-surface);
     padding: 1.25rem;
   }
@@ -272,7 +272,7 @@
 
   .form-control {
     background-color: var(--white);
-    border: 1px solid rgba(24, 61, 50, 0.22);
+    border: 1px solid rgba(36, 59, 131, 0.22);
     border-radius: var(--radius-control);
     color: var(--forest);
     font-size: 1rem;
@@ -290,7 +290,7 @@
   }
 
   .form-control:hover:not(:disabled) {
-    border-color: rgba(24, 61, 50, 0.36);
+    border-color: rgba(36, 59, 131, 0.36);
   }
 
   .form-control:focus-visible {
@@ -347,28 +347,28 @@
   }
 
   .ui-badge--accent {
-    background-color: rgba(167, 139, 206, 0.16);
+    background-color: rgba(242, 201, 76, 0.16);
     color: var(--forest);
   }
 
   .ui-badge--success {
-    background-color: rgba(42, 90, 74, 0.12);
-    color: var(--forest-dark);
+    background-color: rgba(22, 132, 91, 0.12);
+    color: #16845b;
   }
 
   .ui-badge--warning {
-    background-color: rgba(229, 217, 194, 0.6);
-    color: var(--forest);
+    background-color: rgba(233, 162, 59, 0.15);
+    color: #e9a23b;
   }
 
   .ui-badge--danger {
-    background-color: rgba(153, 27, 27, 0.1);
-    color: #7f1d1d;
+    background-color: rgba(220, 69, 69, 0.1);
+    color: #dc4545;
   }
 
   .menu-surface {
     background-color: var(--white);
-    border: 1px solid rgba(24, 61, 50, 0.12);
+    border: 1px solid rgba(36, 59, 131, 0.12);
     border-radius: var(--radius-surface);
     min-width: 12rem;
     overflow: hidden;
@@ -426,7 +426,7 @@
 
     .recording-indicator.is-live::after {
       animation: recording-ring 1.8s ease-out infinite;
-      border: 1px solid var(--purple);
+      border: 1px solid #dc4545;
       border-radius: inherit;
       content: '';
       inset: 0;
@@ -471,8 +471,8 @@
     height: 64px;
     margin: 0;
     border-radius: 50%;
-    background: var(--beige-light);
-    border: 1px solid rgba(24, 61, 50, 0.2);
+    background: var(--purple);
+    border: 1px solid rgba(36, 59, 131, 0.2);
     padding: 0;
     cursor: pointer;
     display: flex;
@@ -500,21 +500,21 @@
   }
 
   .voice-mic-button:hover:not(:disabled) {
-    background-color: rgba(24, 61, 50, 0.08);
-    border-color: rgba(24, 61, 50, 0.4);
+    background-color: rgba(36, 59, 131, 0.08);
+    border-color: rgba(36, 59, 131, 0.4);
   }
 
   .voice-mic-button:active:not(:disabled) {
-    background-color: rgba(24, 61, 50, 0.12);
+    background-color: rgba(36, 59, 131, 0.12);
   }
 
   .voice-mic-button.is-listening {
-    background-color: rgba(220, 38, 38, 0.08);
-    border-color: rgba(220, 38, 38, 0.35);
+    background-color: rgba(220, 69, 69, 0.08);
+    border-color: rgba(220, 69, 69, 0.35);
   }
 
   .voice-mic-button.is-listening svg {
-    color: #dc2626;
+    color: #dc4545;
     animation: mic-pulse 0.8s ease-in-out infinite;
   }
 
@@ -528,12 +528,12 @@
   }
 
   .voice-mic-button.has-error {
-    background-color: rgba(220, 38, 38, 0.06);
-    border-color: rgba(220, 38, 38, 0.25);
+    background-color: rgba(220, 69, 69, 0.06);
+    border-color: rgba(220, 69, 69, 0.25);
   }
 
   .voice-mic-button.has-error svg {
-    color: #dc2626;
+    color: #dc4545;
   }
 
   .voice-mic-button:disabled {
@@ -543,7 +543,7 @@
 
   .voice-timer {
     border-radius: 9999px;
-    background: rgba(24, 61, 50, 0.08);
+    background: rgba(36, 59, 131, 0.08);
     color: var(--forest);
     font-size: 0.75rem;
     font-variant-numeric: tabular-nums;
@@ -553,7 +553,7 @@
   .voice-example-button {
     align-items: center;
     background: white;
-    border: 1px solid rgba(24, 61, 50, 0.14);
+    border: 1px solid rgba(36, 59, 131, 0.14);
     border-radius: 9999px;
     color: var(--forest);
     display: inline-flex;
@@ -568,7 +568,7 @@
 
   .voice-example-button:hover:not(:disabled) {
     background: var(--beige-light);
-    border-color: rgba(24, 61, 50, 0.35);
+    border-color: rgba(36, 59, 131, 0.35);
   }
 
   .voice-example-button:focus-visible {
@@ -595,7 +595,7 @@
   }
 
   .voice-waveform__bar {
-    background: var(--forest);
+    background: var(--forest-light);
     border-radius: 2px;
     flex: 0 0 2px;
     transform: scaleY(0.62);
@@ -607,7 +607,7 @@
   }
 
   .recording-indicator {
-    background: rgba(24, 61, 50, 0.14);
+    background: rgba(36, 59, 131, 0.14);
     border-radius: 9999px;
     flex: 0 0 auto;
     height: 0.75rem;
@@ -616,7 +616,7 @@
   }
 
   .recording-indicator.is-live {
-    background: var(--purple);
+    background: #dc4545;
   }
 
   .voice-status {
@@ -646,7 +646,7 @@
   .voice-spinner {
     width: 24px;
     height: 24px;
-    border: 2px solid rgba(24, 61, 50, 0.15);
+    border: 2px solid rgba(36, 59, 131, 0.15);
     border-top-color: var(--forest);
     border-radius: 50%;
     animation: voice-spin 0.8s linear infinite;
@@ -654,7 +654,7 @@
 
   @media (hover: hover) {
     .surface-panel:hover {
-      border-color: rgba(24, 61, 50, 0.32);
+      border-color: rgba(36, 59, 131, 0.32);
     }
 
     .use-case:hover {

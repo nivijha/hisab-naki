@@ -12,20 +12,20 @@ const balances = [
 
 export function ProblemSolution() {
   return (
-    <Section id="problem-solution" padding="lg" bg="forest" className="text-beige">
+    <Section id="problem-solution" padding="lg" bg="forest" className="text-white">
       <ScrollReveal className="site-container grid items-center gap-12 lg:grid-cols-[0.9fr_1.1fr] lg:gap-20">
         <div className="max-w-xl">
-          <p className="mb-5 text-xs font-semibold uppercase tracking-[0.16em] text-beige">The cost of a missed entry</p>
-          <h2 className="mb-6 font-serif text-3xl font-semibold leading-tight tracking-tight text-beige text-balance sm:text-4xl">
+          <p className="mb-5 text-xs font-semibold uppercase tracking-[0.16em] text-white">The cost of a missed entry</p>
+          <h2 className="mb-6 font-serif text-3xl font-semibold leading-tight tracking-tight text-white text-balance sm:text-4xl">
             A paper book can’t keep up with a busy counter.
           </h2>
-          <p className="max-w-lg text-base leading-7 text-beige sm:text-lg sm:leading-8">
+          <p className="max-w-lg text-base leading-7 text-white sm:text-lg sm:leading-8">
             When customers are waiting, a sale gets written down later—or not at all. Then it’s hard to remember who paid, what’s still due, or where the number came from.
           </p>
           <div className="mt-8 border-t border-beige/25">
-            <p className="border-b border-beige/25 py-3 text-sm text-beige">Entries get delayed until closing time.</p>
-            <p className="border-b border-beige/25 py-3 text-sm text-beige">Old balances are difficult to check quickly.</p>
-            <p className="py-3 text-sm text-beige">A disputed amount means searching page by page.</p>
+            <p className="border-b border-beige/25 py-3 text-sm text-white">Entries get delayed until closing time.</p>
+            <p className="border-b border-beige/25 py-3 text-sm text-white">Old balances are difficult to check quickly.</p>
+            <p className="py-3 text-sm text-white">A disputed amount means searching page by page.</p>
           </div>
         </div>
 

@@ -296,7 +296,7 @@ export default function SignupPage() {
                 className={`
                   rounded-md border p-3 text-sm leading-5
                   ${invalidField
-                    ? 'border-forest/30 bg-red-50 text-red-800'
+                    ? 'border-error/30 bg-error/10 text-error'
                     : 'border-forest/15 bg-beige-light text-forest'}
                 `}
               >

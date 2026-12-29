@@ -112,7 +112,7 @@ function TransactionTypeBadge({ type, status }: { type: Transaction['type']; sta
       </span>
     );
   }
-  const variant = type === 'PAYMENT' ? 'bg-purple/10 text-forest' : type === 'CREDIT' ? 'bg-beige text-forest' : type === 'SALE' ? 'bg-green-50 text-green-700' : 'bg-amber-50 text-amber-700';
+  const variant = type === 'PAYMENT' ? 'bg-success/10 text-success' : type === 'CREDIT' ? 'bg-warning/10 text-warning' : type === 'SALE' ? 'bg-info/10 text-info' : 'bg-error/10 text-error';
   const label = t(type === 'PAYMENT' ? 'transaction.repays' : type === 'CREDIT' ? 'transaction.creditLabel' : type === 'SALE' ? 'transaction.saleLabel' : 'transaction.expenseLabel');
   return (
     <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${variant}`}>
@@ -333,7 +333,7 @@ function FilterSection({
             </div>
           </div>
           {customerLoadError && (
-            <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-800">
+            <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-error/30 bg-error/10 p-3 text-xs leading-5 text-error">
               <p>{t('transaction.customerOptionsError')}</p>
               <Button type="button" variant="link" size="sm" className="px-0 underline" onClick={() => setCustomerRetryCount(current => current + 1)}>
                 {t('transaction.retry')}

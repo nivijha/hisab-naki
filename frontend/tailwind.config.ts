@@ -6,21 +6,20 @@ const config: Config = {
     extend: {
       colors: {
         forest: {
-          DEFAULT: '#183D32',
-          dark: '#0E1F19',
-          light: '#2A5A4A',
-          hover: '#224E40',
-          muted: '#52665B',
+          DEFAULT: '#243B83',
+          dark: '#172554',
+          light: '#4169C9',
+          hover: '#4169C9',
         },
         beige: {
-          DEFAULT: '#F1E8D8',
-          dark: '#E5D9C2',
-          light: '#F7F2E8',
+          DEFAULT: '#F8F5EA',
+          dark: '#E5E1D5',
+          light: '#FFF4CC',
         },
         purple: {
-          DEFAULT: '#A78BCE',
-          dark: '#8F6FB8',
-          light: '#D3C4E2',
+          DEFAULT: '#F2C94C',
+          dark: '#4169C9',
+          light: '#FFF4CC',
         },
         white: '#FFFFFF',
         border: 'hsl(var(--border))',
@@ -37,8 +36,8 @@ const config: Config = {
           foreground: 'hsl(var(--secondary-foreground))',
         },
         muted: {
-          DEFAULT: '#52665B',
-          foreground: '#52665B',
+          DEFAULT: '#94A3B8',
+          foreground: '#94A3B8',
         },
         accent: {
           DEFAULT: 'hsl(var(--accent))',
@@ -50,8 +49,12 @@ const config: Config = {
         },
         popover: {
           DEFAULT: '#FFFFFF',
-          foreground: '#183D32',
+          foreground: '#243B83',
         },
+        success: '#16845B',
+        error: '#DC4545',
+        warning: '#E9A23B',
+        info: '#4169C9',
       },
       borderRadius: {
         control: '10px',

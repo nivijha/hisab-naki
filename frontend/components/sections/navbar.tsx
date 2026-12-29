@@ -114,7 +114,7 @@ export function Navbar() {
       </a>
       <div className="site-container">
         <div className="flex h-[72px] items-center justify-between">
-          <Link href="/" className="flex min-h-11 items-center gap-3 text-beige" aria-label="HisabNaki home">
+          <Link href="/" className="flex min-h-11 items-center gap-3 text-white" aria-label="HisabNaki home">
             <span className="mic-motion flex h-9 w-9 items-center justify-center bg-purple text-forest-dark">
               <Mic aria-hidden="true" className="h-[18px] w-[18px]" strokeWidth={2} />
             </span>
@@ -127,7 +127,7 @@ export function Navbar() {
                 key={link.href}
                 href={link.href}
                 aria-current={activeHref === link.href ? 'location' : undefined}
-                className="min-h-11 content-center border-b-2 border-transparent text-sm font-medium text-beige transition-[color,border-color] hover:border-purple hover:text-white aria-[current=location]:border-purple aria-[current=location]:text-white focus-visible:outline-offset-4"
+                className="min-h-11 content-center border-b-2 border-transparent text-sm font-medium text-white transition-[color,border-color] hover:border-purple hover:text-white aria-[current=location]:border-purple aria-[current=location]:text-white focus-visible:outline-offset-4"
               >
                 {link.label}
               </Link>
@@ -143,7 +143,7 @@ export function Navbar() {
           <button
             ref={menuTrigger}
             type="button"
-            className="flex h-11 w-11 items-center justify-center text-beige transition-colors hover:bg-forest-light focus-visible:outline-beige md:hidden"
+            className="flex h-11 w-11 items-center justify-center text-white transition-colors hover:bg-forest-light focus-visible:outline-white md:hidden"
             onClick={() => setOpen((value) => !value)}
             aria-label={open ? 'Close menu' : 'Open menu'}
             aria-expanded={open}
@@ -174,7 +174,7 @@ export function Navbar() {
                   href={link.href}
                   onClick={() => focusLinkedSection(link.href)}
                   aria-current={activeHref === link.href ? 'location' : undefined}
-                  className="flex min-h-12 items-center border-b border-beige/15 text-sm font-medium text-beige aria-[current=location]:border-purple aria-[current=location]:font-semibold"
+                  className="flex min-h-12 items-center border-b border-beige/15 text-sm font-medium text-white aria-[current=location]:border-purple aria-[current=location]:font-semibold"
                 >
                   {link.label}
                 </Link>

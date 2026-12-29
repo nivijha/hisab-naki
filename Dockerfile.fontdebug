@@ -1,0 +1,12 @@
+FROM node:22-slim
+WORKDIR /app
+COPY package.json package-lock.json ./
+COPY backend/package.json backend/package.json
+COPY frontend/package.json frontend/package.json
+RUN npm ci --workspace frontend
+COPY fontdiag.cjs ./
+RUN node fontdiag.cjs
+COPY frontend ./frontend
+WORKDIR /app/frontend
+RUN echo "--- build env ---" && env | sort | grep -iE "proxy|http|https|no_proxy|ssl|cert" || true
+RUN npx next build

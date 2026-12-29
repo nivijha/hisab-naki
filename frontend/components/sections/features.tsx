@@ -97,7 +97,7 @@ export function Features() {
               </div>
               <div className="mt-3 flex shrink-0 items-center gap-3 sm:mt-0">
                 <span className="text-sm font-semibold">₹450 · Credit</span>
-                <span className="inline-flex min-h-9 items-center gap-1.5 bg-forest px-3 text-xs font-semibold text-beige">
+                <span className="inline-flex min-h-9 items-center gap-1.5 bg-forest px-3 text-xs font-semibold text-white">
                   <Check aria-hidden="true" className="h-3.5 w-3.5" /> Confirm
                 </span>
               </div>
